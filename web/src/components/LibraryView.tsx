@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from "react";
 import { IconChat, IconDownload, IconOffline, IconQuiz } from "./Icons";
 import { MarkdownContent } from "./MarkdownContent";
-import { buscarBiblioteca, resolverUrlApi } from "@/lib/api";
+import { baixarPdfGuiaBiblioteca, buscarBiblioteca, resolverUrlApi } from "@/lib/api";
 import type { BibliotecaPayload, CategoriaItem, GuiaBiblioteca } from "@/lib/types";
 
 interface LibraryViewProps {
@@ -207,15 +207,19 @@ export function LibraryView({
                 </button>
 
                 {online && (
-                  <a
-                    href={resolverUrlApi(guia.pdf_url)}
-                    download={`guia_mara_${guia.id}.pdf`}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      baixarPdfGuiaBiblioteca(guia.id).catch((e) =>
+                        setErro(e instanceof Error ? e.message : "Falha ao exportar PDF do guia."),
+                      );
+                    }}
                     className="btn-base btn-primary"
                     style={{ marginInlineStart: "auto" }}
                   >
                     <IconDownload size={14} />
                     <span>Guia PDF</span>
-                  </a>
+                  </button>
                 )}
               </div>
             </article>

@@ -101,15 +101,19 @@ npm --prefix web run typecheck
 
 ---
 
-## Empacotamento Nativo Android / iOS (Capacitor)
+## Aplicativo Nativo Android (`.apk` / `.aab`) via Capacitor & GitHub Actions
 
-O diretório `web/` já inclui [`capacitor.config.ts`](./web/capacitor.config.ts) pré-configurado:
-```bash
-cd web
-npm run build
-npx cap add android   # ou npx cap add ios
-npx cap sync
-```
+O projeto já inclui o shell nativo Android em [`web/android`](./web/android) (`com.infinitosoft.mara`), com os 14 guias da Biblioteca e todos os emblemas oficiais embutidos localmente para funcionamento imediato no acampamento (mesmo na primeira abertura sem internet) e compartilhamento nativo de PDFs:
+
+- **Compilação automática na nuvem (GitHub Actions):** O workflow [`.github/workflows/android-apk.yml`](./.github/workflows/android-apk.yml) gera automaticamente o **`mara-dbv-v2.0.0.apk`** (pronto para instalar no Android) e o **`mara-dbv-v2.0.0-playstore.aab`** (para Google Play Console) na aba *Actions → Artifacts*.
+- **Compilação local:**
+  ```bash
+  python scripts/preparar_bundle_mobile.py
+  cd web
+  npm run build:mobile
+  cd android && ./gradlew assembleRelease
+  ```
+- **Assinatura oficial Google Play (opcional):** Configure nos *GitHub Secrets* `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD` para assinar automaticamente o `.apk` e o `.aab` com sua chave definitiva de upload.
 
 ---
 

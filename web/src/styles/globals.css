@@ -263,7 +263,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 14px 14px 10px;
+  padding: max(14px, env(safe-area-inset-top, 0px)) 14px 10px;
   min-block-size: 60px;
 }
 
@@ -453,7 +453,7 @@ button {
 }
 
 .rail-footer {
-  padding: 12px 14px;
+  padding: 12px 14px max(12px, env(safe-area-inset-bottom, 0px));
   border-block-start: 1px solid var(--hairline);
   display: flex;
   align-items: center;
@@ -495,8 +495,10 @@ button {
   justify-content: space-between;
   gap: 12px;
   min-block-size: 56px;
-  padding: 8px var(--edge-pad);
   padding-top: max(8px, env(safe-area-inset-top, 0px));
+  padding-bottom: 8px;
+  padding-left: max(var(--edge-pad), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--edge-pad), env(safe-area-inset-right, 0px));
   background: rgba(255, 255, 255, 0.90);
   backdrop-filter: blur(10px);
   border-block-end: 1px solid var(--hairline);

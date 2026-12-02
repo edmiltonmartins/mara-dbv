@@ -8,15 +8,21 @@ const config: CapacitorConfig = {
   appName: "Mara DBV",
   webDir: "out",
   server: {
-    // Em publicação nativa nas lojas (Google Play / App Store), aponte para a API oficial:
-    // url: "https://mara.infinitosoft.com",
     androidScheme: "https",
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 1200,
+      launchShowDuration: 1000,
       backgroundColor: "#010440",
       showSpinner: false,
+    },
+    StatusBar: {
+      style: "LIGHT",
+      backgroundColor: "#ffffff",
+      overlaysWebView: false,
+    },
+    SystemBars: {
+      insetsHandling: "css",
     },
   },
 };

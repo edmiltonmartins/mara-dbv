@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Edmilton Cabral Martins Junior <junior.edmilton@gmail.com>
+
+name: Android App — Build APK & AAB (Capacitor)
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "URL base da API backend consumida pelo App Android"
+        required: false
+        default: "https://mara.infinitosoft.com"
+        type: string
+  push:
+    branches: [ main, develop ]
+    paths:
+      - "web/**"
+      - "scripts/preparar_bundle_mobile.py"
+      - ".github/workflows/android-apk.yml"
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Compilar Mara DBV (.apk & .aab)
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_API_BASE: ${{ inputs.api_base_url || 'https://mara.infinitosoft.com' }}
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Configurar Java 21 (Temurin) para Android Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+          cache: "gradle"
+
+      - name: Preparar emblemas offline, semente de guias e ícones adaptativos Android
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          python scripts/preparar_bundle_mobile.py
+
+      - name: Compilar PWA estático e sincronizar Capacitor Android
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build:mobile
+
+      - name: Preparar Keystore de Assinatura (se configurada nos Secrets)
+        id: keystore
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "$KS_B64" | base64 --decode > "$RUNNER_TEMP/mara-release.keystore"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/mara-release.keystore" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=${KEY_PASS:-$KS_PASS}" >> "$GITHUB_ENV"
+            echo "Usando keystore oficial de produção configurada nos GitHub Secrets."
+          else
+            echo "Keystore de produção não configurada; assinando APK instalável com chave padrão de distribuição."
+          fi
+
+      - name: Compilar pacote Android instalável (.apk) e bundle Google Play (.aab)
+        working-directory: web/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Organizar artefatos finais de distribuição
+        run: |
+          mkdir -p dist-android
+          APK_FILE=$(find web/android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          AAB_FILE=$(find web/android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+          cp "$APK_FILE" dist-android/mara-dbv-v2.0.0.apk
+          cp "$AAB_FILE" dist-android/mara-dbv-v2.0.0-playstore.aab
+          ls -lh dist-android/
+
+      - name: Publicar APK instalável nos Artifacts do GitHub
+        uses: actions/upload-artifact@v4
+        with:
+          name: mara-dbv-android-apk
+          path: dist-android/mara-dbv-v2.0.0.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publicar Bundle Google Play (.aab) nos Artifacts do GitHub
+        uses: actions/upload-artifact@v4
+        with:
+          name: mara-dbv-playstore-aab
+          path: dist-android/mara-dbv-v2.0.0-playstore.aab
+          if-no-files-found: error
+          retention-days: 90

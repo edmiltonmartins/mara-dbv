@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Edmilton Cabral Martins Junior <junior.edmilton@gmail.com>
 
-const CACHE_SHELL = "mara-shell-v4";
-const CACHE_ASSETS = "mara-assets-v4";
+const CACHE_SHELL = "mara-shell-v5";
+const CACHE_ASSETS = "mara-assets-v5";
 
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",
+  "/offline-seed.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
-  "/api/emblems/d1",
-  "/api/emblems/infinito",
+  "/emblems/d1.png",
+  "/emblems/infinito.svg",
   "/api/library",
 ];
 
@@ -54,6 +55,8 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/") ||
+    url.pathname.startsWith("/emblems/") ||
+    url.pathname === "/offline-seed.json" ||
     url.pathname.startsWith("/api/emblems/")
   ) {
     event.respondWith(
