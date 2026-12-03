@@ -54,6 +54,7 @@ self.addEventListener("fetch", (event) => {
   // Ativos imutáveis (_next/static, ícones, emblemas DSA): Cache-first + atualização em background
   if (
     url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/fonts/") ||
     url.pathname.startsWith("/icons/") ||
     url.pathname.startsWith("/emblems/") ||
     url.pathname === "/offline-seed.json" ||
