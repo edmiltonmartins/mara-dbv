@@ -2,6 +2,12 @@
 # Cartão Oficial: Classe de Pioneiro e Pioneiro de Novas Fronteiras (13 anos - DSA)
 Fonte Oficial DSA: https://www.adventistas.org/pt/desbravadores/classes/pioneiro-e-pioneiro-de-novas-fronteiras/
 
+**Ficha Oficial da Classe (Manual Administrativo DSA, pág. 106-107 / OMD 021):**
+- **Classe Regular:** Pioneiro | **Classe Avançada:** Pioneiro de Novas Fronteiras
+- **Idade Mínima:** 13 anos
+- **Cor Oficial da Classe (cartão, divisa e bóton):** **Cinza**
+- **Livro Oficial da Classe (OMD 021/2024):** *Expedição Galápagos* (substituiu *A história da vida*; além do livro do Clube de Leitura do ano)
+
 #### REQUISITOS
 
 **I. GERAIS**

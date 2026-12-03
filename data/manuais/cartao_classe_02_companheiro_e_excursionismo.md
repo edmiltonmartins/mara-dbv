@@ -2,6 +2,12 @@
 # Cartão Oficial: Classe de Companheiro e Companheiro de Excursionismo (11 anos - DSA)
 Fonte Oficial DSA: https://www.adventistas.org/pt/desbravadores/classes/companheiro-e-companheiro-de-excursionismo/
 
+**Ficha Oficial da Classe (Manual Administrativo DSA, pág. 106-107 / OMD 021):**
+- **Classe Regular:** Companheiro | **Classe Avançada:** Companheiro de Excursionismo
+- **Idade Mínima:** 11 anos
+- **Cor Oficial da Classe (cartão, divisa e bóton):** **Vermelho**
+- **Livro Oficial da Classe (OMD 021/2024):** *Um simples lanche* (substituiu *Caminho a Cristo*; além do livro do Clube de Leitura do ano)
+
 #### REQUISITOS
 
 **I. GERAIS**
