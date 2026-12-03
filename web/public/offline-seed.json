@@ -1,0 +1,276 @@
+{
+  "emblem_map": {
+    "/api/emblems/d1": "/emblems/d1.png",
+    "/api/emblems/infinito": "/emblems/infinito.svg",
+    "/api/emblems/D1/Imagem 005.jpg": "/emblems/imagem_005_d8e449bbf4.png",
+    "/api/emblems/L1/globo-lider-desbravador.jpg": "/emblems/globo_lider_desbravador_b7c92c9030.png",
+    "/api/emblems/D2/JPG/D2.jpg": "/emblems/d2_28724e77aa.png",
+    "/api/emblems/Classes/b1_amigo.png": "/emblems/b1_amigo_cefc0a36e3.png",
+    "/api/emblems/Classes/b3_pesquisador.png": "/emblems/b3_pesquisador_e639151dc5.png",
+    "/api/emblems/Classes/b6_guia.png": "/emblems/b6_guia_0c52b03f16.png",
+    "/api/emblems/D3/JPG/D3_a.jpg": "/emblems/d3_a_b5e6e62c21.png",
+    "/api/emblems/D1/JPG/D1.jpg": "/emblems/d1_e4ad09494d.png",
+    "/api/emblems/Classes/master_guilde_logo.png": "/emblems/master_guilde_logo_e4af039b4b.png",
+    "/api/emblems/D4/JPG/D4_a.jpg": "/emblems/d4_a_54e048f3ad.png"
+  },
+  "health": {
+    "status": "ok",
+    "versao": "2.0.0",
+    "device_id": "offline_local",
+    "nome_clube": "Divisão Sul-Americana (DSA)",
+    "chat_ativo": true,
+    "mensagem_manutencao": "",
+    "exibir_detalhes_tecnicos": false,
+    "api_configurada": true,
+    "total_manuais": 48,
+    "total_chunks": 1199,
+    "total_guias_biblioteca": 14,
+    "categorias": [
+      {
+        "id": "TODAS",
+        "rotulo": "Todos os Manuais"
+      },
+      {
+        "id": "HISTORIA_IDEAIS",
+        "rotulo": "História, Ideais e Emblemas"
+      },
+      {
+        "id": "UNIFORMES",
+        "rotulo": "Regulamento de Uniformes (DSA)"
+      },
+      {
+        "id": "CLASSES",
+        "rotulo": "Classes Regulares e Liderança"
+      },
+      {
+        "id": "ADMINISTRATIVO",
+        "rotulo": "Manual Administrativo & Ordem Unida"
+      },
+      {
+        "id": "ESPECIALIDADES",
+        "rotulo": "Especialidades e Mestrados"
+      },
+      {
+        "id": "CAMPORI",
+        "rotulo": "Campori Sul-Americano & Eventos DSA"
+      }
+    ],
+    "sugestoes_iniciais": [
+      {
+        "id": "rud_bolsos",
+        "titulo": "Consultar posição de insígnias no bolso (RUD)",
+        "categoria": "UNIFORMES",
+        "modo": "consulta",
+        "pergunta": "Qual a posição correta dos emblemas e tiras nos bolsos do uniforme de gala segundo o RUD?"
+      },
+      {
+        "id": "classe_amigo",
+        "titulo": "Ver requisitos da Classe de Amigo (10 anos)",
+        "categoria": "CLASSES",
+        "modo": "consulta",
+        "pergunta": "Quais são os principais requisitos da Classe de Amigo (10 anos) e Amigo da Natureza?"
+      },
+      {
+        "id": "sistema_unidades",
+        "titulo": "Revisar regras do Sistema de Unidades",
+        "categoria": "ADMINISTRATIVO",
+        "modo": "consulta",
+        "pergunta": "Quantos desbravadores formam uma unidade e qual o papel do conselheiro e do capitão?"
+      },
+      {
+        "id": "quiz_ideais",
+        "titulo": "Gerar simulado interativo sobre os Ideais DSA",
+        "categoria": "HISTORIA_IDEAIS",
+        "modo": "simulado",
+        "pergunta": "Voto, Lei, Alvo, Lema e Objetivo dos Desbravadores"
+      }
+    ]
+  },
+  "library": {
+    "guias": [
+      {
+        "id": "rud_bolsos_insignias",
+        "titulo": "Mapa de Bolsos, Emblemas e Tiras (Uniforme de Gala)",
+        "subtitulo": "Medidas exatas em milímetros para camisa/blusa cáqui conforme o RUD/DSA.",
+        "categoria": "UNIFORMES",
+        "categoria_rotulo": "Regulamento de Uniformes (DSA)",
+        "badge": "Uniforme de Gala",
+        "emblema_url": "/emblems/imagem_005_d8e449bbf4.png",
+        "resumo_markdown": "\n| Item / Insígnia | Localização Oficial (RUD/DSA) | Medida / Referência |\n| :--- | :--- | :--- |\n| **Tira com o Nome do Clube (D4)** | Manga direita (abaixo da costura do ombro) | **15 mm (1,5 cm)** abaixo da costura |\n| **Emblema D1 (Triângulo Oficial)** | Manga direita, abaixo da tira do clube | **50 mm (5,0 cm)** abaixo da costura do ombro |\n| **Distintivo de Função / Tira de Cargo** | Manga direita, logo acima do Emblema D1 | Centralizado entre a tira e o D1 |\n| **Emblema do Campo (Associação/Missão)** | Manga esquerda | **15 mm (1,5 cm)** abaixo da costura do ombro |\n| **Globinho de Líder (L1)** | Manga esquerda, abaixo do emblema do campo | Centralizado abaixo do emblema do campo |\n| **Divisa de Classes** | Manga esquerda, abaixo do emblema do campo/L1 | Em ordem decrescente (Guia no topo) |\n| **Tira de Nome (Identificação)** | Acima da tampa do bolso direito | Centralizada, rente à costura superior |\n| **Distintivos de Classes (Pins)** | Tampa do bolso esquerdo | Da direita para a esquerda de quem veste (Amigo → Guia) |\n| **Insígnia de Excelência** | Acima da tampa do bolso esquerdo | Centralizada acima dos distintivos |\n",
+        "pergunta_consulta": "Explique detalhadamente a posição de todos os emblemas, tiras e distintivos nos bolsos e mangas do Uniforme de Gala segundo o RUD da DSA.",
+        "tema_simulado": "Gere um simulado sobre medidas e posições dos emblemas D1, D2, D3, D4, L1, bolsos e mangas no Regulamento de Uniformes (RUD).",
+        "pdf_url": "/api/pdf/guia/rud_bolsos_insignias"
+      },
+      {
+        "id": "rud_emblemas_d1_a_l4",
+        "titulo": "Significado e Uso dos Emblemas (D1 a D4 e L1 a L4)",
+        "subtitulo": "Onde aplicar cada emblema oficial de Desbravador e de Liderança.",
+        "categoria": "UNIFORMES",
+        "categoria_rotulo": "Regulamento de Uniformes (DSA)",
+        "badge": "Emblemas Oficiais",
+        "emblema_url": "/emblems/globo_lider_desbravador_b7c92c9030.png",
+        "resumo_markdown": "\n- **Emblema D1:** Triângulo equilátero com fundo vermelho, escudo branco, espada azul e inscrição *DESBRAVADORES*. Usado na manga direita da camisa/blusa do uniforme de gala e no boné.\n- **Emblema D2:** Triângulo com globo ao fundo (sem o nome escrito). Usado no **prendedor de lenço (argola)** e na **fivela do cinto**.\n- **Emblema D3:** Triângulo simplificado com fundo vermelho e linhas em amarelo/preto. Usado no **lenço oficial amarelo** e no uniforme de atividades.\n- **Emblema D4:** Tira curva em tecido com borda vermelha e inscrição *CLUBE DE DESBRAVADORES* + nome do clube.\n- **Emblema L1 (Líder):** Octógono com globo e D3 centralizado — exclusivo para Líderes investidos.\n- **Emblemas L2, L3 e L4:** Insígnias de **Líder Master** (1 estrela) e **Líder Master Avançado** (2 estrelas).\n",
+        "pergunta_consulta": "Qual é a diferença de aplicação entre os emblemas D1, D2, D3, D4 e os emblemas de liderança L1, L2, L3 e L4 segundo o RUD?",
+        "tema_simulado": "Gere um simulado sobre os emblemas D1, D2, D3, D4 e L1 a L4 e suas aplicações no uniforme.",
+        "pdf_url": "/api/pdf/guia/rud_emblemas_d1_a_l4"
+      },
+      {
+        "id": "rud_faixa_especialidades",
+        "titulo": "Faixa de Especialidades: Regras e Ordem dos Itens",
+        "subtitulo": "Uso correto da faixa sobre o ombro direito e o que pode ser afixado.",
+        "categoria": "UNIFORMES",
+        "categoria_rotulo": "Regulamento de Uniformes (DSA)",
+        "badge": "Faixa Oficial",
+        "emblema_url": "/emblems/d2_28724e77aa.png",
+        "resumo_markdown": "\n- **Quem pode usar:** Apenas desbravadores ou líderes que possuam ao menos **1 especialidade investida**.\n- **Como vestir:** Posta sobre o **ombro direito**, transversalmente, apoiada sob o passador (platina) direito e fechada na altura do quadril esquerdo.\n- **Bandeira Nacional:** Bordada na parte frontal superior da faixa, na altura do peito.\n- **O que pode conter:** Insígnias de especialidades e mestrados conquistados, pins de eventos oficiais autorizados (Camporis DSA/União/Campo) na parte inferior/traseira conforme normas do RUD.\n",
+        "pergunta_consulta": "Quais são todas as regras do RUD para o uso da faixa de especialidades, posição da bandeira nacional e organização das insígnias?",
+        "tema_simulado": "Gere um simulado sobre as regras da faixa de especialidades no Regulamento de Uniformes (RUD).",
+        "pdf_url": "/api/pdf/guia/rud_faixa_especialidades"
+      },
+      {
+        "id": "classes_amigo_companheiro",
+        "titulo": "Classes de Amigo (10 anos) e Companheiro (11 anos)",
+        "subtitulo": "Cores, requisitos gerais, leitura bíblica e classes avançadas (Amigo da Natureza / Companheiro de Excursionismo).",
+        "categoria": "CLASSES",
+        "categoria_rotulo": "Classes Regulares e Liderança",
+        "badge": "10 e 11 Anos",
+        "emblema_url": "/emblems/b1_amigo_cefc0a36e3.png",
+        "resumo_markdown": "\n### 🔵 Classe de Amigo (Azul — 10 anos)\n- **Requisitos centrais:** Memorizar e explicar o **Voto e a Lei do Desbravador**, ler o livro do Clube do Livro Juvenil, conhecer a composição da Bandeira Nacional e aprender os nós básicos.\n- **Classe Avançada:** *Amigo da Natureza*.\n\n### 🔴 Classe de Companheiro (Vermelho — 11 anos)\n- **Requisitos centrais:** Memorizar os livros do **Antigo Testamento**, estudar os efeitos nocivos do fumo/álcool, caminhada de excursionismo e fogueiras.\n- **Classe Avançada:** *Companheiro de Excursionismo*.\n",
+        "pergunta_consulta": "Quais são os principais requisitos das classes de Amigo (10 anos) e Companheiro (11 anos) e de suas respectivas classes avançadas?",
+        "tema_simulado": "Gere um simulado sobre os requisitos das Classes de Amigo e Companheiro.",
+        "pdf_url": "/api/pdf/guia/classes_amigo_companheiro"
+      },
+      {
+        "id": "classes_pesquisador_pioneiro",
+        "titulo": "Classes de Pesquisador (12 anos) e Pioneiro (13 anos)",
+        "subtitulo": "Orientação por bússola e estrelas, Novo Testamento, acampamento e resgate básico.",
+        "categoria": "CLASSES",
+        "categoria_rotulo": "Classes Regulares e Liderança",
+        "badge": "12 e 13 Anos",
+        "emblema_url": "/emblems/b3_pesquisador_e639151dc5.png",
+        "resumo_markdown": "\n### 🟢 Classe de Pesquisador (Verde — 12 anos)\n- **Requisitos centrais:** Memorizar os livros do **Novo Testamento**, orientação sem bússola (Cruzeiro do Sul e Órion), estudo da criação e rastreamento de animais.\n- **Classe Avançada:** *Pesquisador de Campo e Bosque*.\n\n### ⚫ Classe de Pioneiro (Cinza/Preto — 13 anos)\n- **Requisitos centrais:** Estudo das Bem-Aventuranças, construção de móveis de acampamento com amarras, fogo sem fósforo e primeiros socorros em trilhas.\n- **Classe Avançada:** *Pioneiro de Novas Fronteiras*.\n",
+        "pergunta_consulta": "Quais são os requisitos das classes de Pesquisador (12 anos) e Pioneiro (13 anos), incluindo orientação e pioneiria?",
+        "tema_simulado": "Gere um simulado sobre as Classes de Pesquisador e Pioneiro.",
+        "pdf_url": "/api/pdf/guia/classes_pesquisador_pioneiro"
+      },
+      {
+        "id": "classes_excursionista_guia",
+        "titulo": "Classes de Excursionista (14 anos) e Guia (15 anos)",
+        "subtitulo": "Doutrina do Santuário, mordomia, liderança de unidade e preparação para Líder.",
+        "categoria": "CLASSES",
+        "categoria_rotulo": "Classes Regulares e Liderança",
+        "badge": "14 e 15 Anos",
+        "emblema_url": "/emblems/b6_guia_0c52b03f16.png",
+        "resumo_markdown": "\n### 🟣 Classe de Excursionista (Vinho/Roxo — 14 anos)\n- **Requisitos centrais:** Obra do Espírito Santo, eventos finais, caminhada longa com mochila e orientação topográfica.\n- **Classe Avançada:** *Excursionista na Mata*.\n\n### 🟡 Classe de Guia (Amarelo — 15 anos)\n- **Requisitos centrais:** Estudo do **Santuário**, mordomia cristã, dons espirituais, ensino de especialidades para classes menores e liderança prática.\n- **Classe Avançada:** *Guia de Exploração*.\n",
+        "pergunta_consulta": "Quais são os principais requisitos das classes de Excursionista (14 anos) e Guia (15 anos) nos manuais da DSA?",
+        "tema_simulado": "Gere um simulado completo sobre as Classes de Excursionista e Guia.",
+        "pdf_url": "/api/pdf/guia/classes_excursionista_guia"
+      },
+      {
+        "id": "adm_sistema_unidades",
+        "titulo": "Sistema de Unidades, Conselheiro e Capitão",
+        "subtitulo": "Estrutura de 6 a 8 desbravadores, separação por sexo e atribuições no clube.",
+        "categoria": "ADMINISTRATIVO",
+        "categoria_rotulo": "Manual Administrativo & Ordem Unida",
+        "badge": "Gestão do Clube",
+        "emblema_url": "/emblems/d3_a_b5e6e62c21.png",
+        "resumo_markdown": "\n- **Tamanho da Unidade:** Composta por **6 a 8 desbravadores**, sempre separados por sexo (unidades masculinas e unidades femininas) e agrupados por faixa etária.\n- **Conselheiro(a):** Membro da diretoria (18+ anos) que acompanha a unidade em todas as atividades, reuniões, cantinho da unidade e acampamentos.\n- **Capitão(ã) e Secretário(a):** Escolhidos entre os próprios desbravadores da unidade (com mandato de 3 a 6 meses para estimular o rodízio de liderança).\n- **Cantinho da Unidade:** Momento coração da reunião semanal (chamada, pontualidade, uniforme, devocional e planejamento).\n",
+        "pergunta_consulta": "Como funciona o Sistema de Unidades no Clube de Desbravadores, qual o número ideal de membros e os papéis do Conselheiro, Capitão e Secretário?",
+        "tema_simulado": "Gere um simulado sobre o Sistema de Unidades e cargos da Diretoria conforme o Manual Administrativo.",
+        "pdf_url": "/api/pdf/guia/adm_sistema_unidades"
+      },
+      {
+        "id": "adm_ideais_oficiais",
+        "titulo": "Ideais dos Desbravadores: Voto, Lei, Alvo, Lema e Objetivo",
+        "subtitulo": "Texto integral oficial da DSA e explicação pedagógica de cada ideal.",
+        "categoria": "HISTORIA_IDEAIS",
+        "categoria_rotulo": "História, Ideais e Emblemas",
+        "badge": "Ideais DSA",
+        "emblema_url": "/emblems/d1_e4ad09494d.png",
+        "resumo_markdown": "\n- **Voto:** *\"Pela graça de Deus, serei puro, bondoso e leal; guardarei a Lei do Desbravador, serei servo de Deus e amigo de todos.\"*\n- **Lei do Desbravador:**\n  1. Observar a devoção matinal;\n  2. Cumprir fielmente a parte que me corresponde;\n  3. Cuidar do meu corpo;\n  4. Manter a consciência limpa;\n  5. Ser cortês e obediente;\n  6. Andar com reverência na casa de Deus;\n  7. Ter sempre um cântico no coração;\n  8. Ir aonde Deus mandar.\n- **Alvo:** *\"A mensagem do advento a todo o mundo em minha geração.\"*\n- **Lema:** *\"O amor de Cristo me motiva.\"*\n- **Objetivo:** *\"Salvar do pecado e guiar no serviço.\"*\n",
+        "pergunta_consulta": "Explique o significado de cada item do Voto e da Lei do Desbravador, além do Alvo, Lema e Objetivo segundo os manuais da DSA.",
+        "tema_simulado": "Gere um simulado sobre o Voto, a Lei, o Alvo, o Lema, o Objetivo e o Hino dos Desbravadores.",
+        "pdf_url": "/api/pdf/guia/adm_ideais_oficiais"
+      },
+      {
+        "id": "esp_nos_amarras_acampamento",
+        "titulo": "Especialidades Fundamentais: Nós e Amarras & Arte de Acampar",
+        "subtitulo": "Nós básicos exigidos nas classes, amarras de pioneiria e regras de acampamento.",
+        "categoria": "ESPECIALIDADES",
+        "categoria_rotulo": "Especialidades e Mestrados",
+        "badge": "Artes Práticas",
+        "emblema_url": "/emblems/master_guilde_logo_e4af039b4b.png",
+        "resumo_markdown": "\n- **Nós essenciais:** Simples, Direito, Cirurgião, Lais de Guia, Cego, Escota, Pescador, Volta do Fiel (Calafate) e Volta da Ribeira.\n- **Amarras de Pioneiria:**\n  - **Amarra Quadrada:** Une duas varas em ângulo reto (90°).\n  - **Amarra Diagonal:** Une duas varas que se cruzam em ângulo agudo/obtuso (inicia com Volta da Ribeira).\n  - **Amarra Paralela (Redonda):** Une duas varas paralelamente para alongar mastros.\n  - **Amarra Contínua:** Usada para tampos de mesa, pontes e estrados.\n",
+        "pergunta_consulta": "Quais são os principais nós e amarras exigidos no Clube de Desbravadores e para que serve cada um nos manuais da DSA?",
+        "tema_simulado": "Gere um simulado sobre a utilidade de cada nó e amarra na especialidade de Nós e Amarras.",
+        "pdf_url": "/api/pdf/guia/esp_nos_amarras_acampamento"
+      },
+      {
+        "id": "ou_comandos_formacoes",
+        "titulo": "Ordem Unida e Civismo: Vozes de Comando e Bandeiras",
+        "subtitulo": "Voz de advertência, comando propriamente dito, voz de execução e posição em civismo.",
+        "categoria": "ADMINISTRATIVO",
+        "categoria_rotulo": "Manual Administrativo & Ordem Unida",
+        "badge": "Ordem Unida",
+        "emblema_url": "/emblems/d4_a_54e048f3ad.png",
+        "resumo_markdown": "\n- **As 3 Etapas da Voz de Comando:**\n  1. **Voz de Advertência:** Alerta a tropa/unidade (ex: *\"Atenção, Clube!\"* ou *\"Unidade!\"*).\n  2. **Comando Propriamente Dito:** Indica o movimento que será feito (ex: *\"Direita...\"*, *\"Ordinário...\"*).\n  3. **Voz de Execução:** Determina o instante exato da ação, curta e enérgica (ex: *\"Volver!\"*, *\"Marche!\"*).\n- **Posição de Civismo no Hasteamento:** Desbravadores uniformizados permanecem em posição de **Sentido (Firme)**, sem fazer saudação Maranata durante a execução do Hino Nacional ou hasteamento.\n",
+        "pergunta_consulta": "Explique as etapas das vozes de comando na Ordem Unida e as regras de civismo e hasteamento de bandeiras nos manuais da DSA.",
+        "tema_simulado": "Gere um simulado sobre Ordem Unida, vozes de comando e protocolo de bandeiras.",
+        "pdf_url": "/api/pdf/guia/ou_comandos_formacoes"
+      },
+      {
+        "id": "omds_vigentes_atualizacoes",
+        "titulo": "OMDs Vigentes (001 a 021/2024) e Orientações 2026",
+        "subtitulo": "Resumo rápido das retificações oficiais da DSA: idades, casamento, desfile no sábado, livros e SGC.",
+        "categoria": "ADMINISTRATIVO",
+        "categoria_rotulo": "Manual Administrativo & Ordem Unida",
+        "badge": "Normas Vigentes",
+        "emblema_url": "/emblems/d1_e4ad09494d.png",
+        "resumo_markdown": "\n| Norma Oficial DSA | Regra Vigente no Clube |\n| :--- | :--- |\n| **OMD 004 (Desfile no Sábado)** | É vedada participação em desfiles cívicos/militares no sábado; exceções estritas seguem orientação pastoral/missional sem banda marcial competitiva. |\n| **OMD 009 (Uniforme em Casamento)** | Regulamenta o uso do Uniforme de Gala pelos noivos investidos e pela Guarda de Honra / Teto de Aço. |\n| **OMD 011 (Corte de Idades)** | Define a regra oficial de idade por ano civil/aniversário para ingresso aos 10 anos e classes regulares. |\n| **OMD 019/2023 (Coordenador SGC)** | Regulamenta a função de Coordenador do Sistema de Gerenciamento de Clubes na Associação/Missão. |\n| **OMD 020/2024 (Nomes de Clubes)** | Estabelece critérios bíblicos, naturais e históricos permitidos e nomes vedados para batizar clubes. |\n| **OMD 021/2024 (Livros das Classes)** | Atualiza oficialmente os livros de leitura das classes regulares e de liderança. |\n| **Orientações 2026 & Espaço da Calma** | Protocolo MAP/MDA de inclusão sensorial, acolhimento neurodivergente e uso de cordões oficiais. |\n",
+        "pergunta_consulta": "Quais são as principais determinações das OMDs vigentes da DSA (como OMD 004, OMD 009, OMD 011, OMD 020/2024, OMD 021/2024) e das Orientações 2026?",
+        "tema_simulado": "Regras atualizadas pelas OMDs da DSA (idades, uniforme em casamento, desfile no sábado, livros das classes e nomes de clubes)",
+        "pdf_url": "/api/pdf/guia/omds_vigentes_atualizacoes"
+      },
+      {
+        "id": "classes_gemas_versiculos_biblicos",
+        "titulo": "Textos e Gemas Bíblicas das 6 Classes (Amigo a Guia)",
+        "subtitulo": "Referência rápida de bolso dos capítulos e versículos exigidos em Descoberta Espiritual.",
+        "categoria": "CLASSES",
+        "categoria_rotulo": "Classes Regulares e Liderança",
+        "badge": "Descoberta Espiritual",
+        "emblema_url": "/emblems/b6_guia_0c52b03f16.png",
+        "resumo_markdown": "\n- **Amigo (10 anos):** Criação, 10 Pragas, 12 Tribos, 39 livros do Antigo Testamento; versos como *Salmo 23*, *Êxodo 20:3-17*, *João 3:16*, *Filipenses 4:13*.\n- **Companheiro (11 anos):** 27 livros do Novo Testamento; *Mateus 5:3-12 (Bem-Aventuranças)*, *Isaías 41:9-10*, *Provérbios 22:6*, *Salmo 8*.\n- **Pesquisador (12 anos):** *Eclesiastes 12:1*, *João 3:1-21*, *Isaías 1:18*, *Salmo 51:10*, *Salmo 19*.\n- **Pioneiro (13 anos):** *1 Pedro 1:24-25*, *1 Reis 18:21*, *Mateus 24:37-39*, *Romanos 12:1-2*, *Apocalipse 1:3*.\n- **Excursionista (14 anos):** *Romanos 8:28*, *Apocalipse 21:1-3*, *2 Pedro 1:20-21*, *1 João 2:14*, *2 Crônicas 20:20*, *Salmo 46*.\n- **Guia (15 anos):** *1 Coríntios 13*, *2 Crônicas 7:14*, *Apocalipse 22:18-20*, *2 Timóteo 4:6-7*, *Romanos 8:38-39*, *Mateus 6:33-34* + 3 Mensagens Angélicas (*Ap 14:6-12*), 7 Igrejas e 12 Fundamentos da Nova Jerusalém.\n",
+        "pergunta_consulta": "Liste os textos bíblicos, capítulos e gemas de memorização exigidos na seção Descoberta Espiritual dos cartões de Amigo até Guia.",
+        "tema_simulado": "Textos bíblicos, doutrinas e seção Descoberta Espiritual das Classes Regulares (Amigo a Guia)",
+        "pdf_url": "/api/pdf/guia/classes_gemas_versiculos_biblicos"
+      },
+      {
+        "id": "lideranca_lider_lm_lma",
+        "titulo": "Trilha de Liderança: Líder, Líder Master e LMA",
+        "subtitulo": "Requisitos progressivos para maiores de 16/18 anos, validade de cartões (OMD 006) e Mestrados.",
+        "categoria": "CLASSES",
+        "categoria_rotulo": "Classes Regulares e Liderança",
+        "badge": "Liderança DSA",
+        "emblema_url": "/emblems/globo_lider_desbravador_b7c92c9030.png",
+        "resumo_markdown": "\n- **Líder de Desbravadores:** Início aos 16 anos (investidura aos 18+), membro batizado, concluir as 6 classes regulares (ou Cartão Agrupado), Curso de Treinamento de Diretoria (CTD 10h+), Ano Bíblico Jovem e atuação ativa na diretoria.\n- **Líder Master (LM):** Pré-requisito de ser Líder investido, conclusão de Mestrados de especialidades, direção/instrução prática e leitura de livros do Espírito de Profecia.\n- **Líder Master Avançado (LMA):** Pré-requisito de Líder Master, capacitação de líderes regionais, pesquisa/produção técnica e avaliação conforme Recomendações Oficiais LMA da DSA.\n- **Validade (OMD 006 e OMD 014):** Atenção aos prazos regulamentares de conclusão e assinatura da coordenação regional/campo.\n",
+        "pergunta_consulta": "Quais são os requisitos oficiais e regras das OMDs para as classes de Líder, Líder Master (LM) e Líder Master Avançado (LMA)?",
+        "tema_simulado": "Requisitos dos cartões de Líder, Líder Master, Líder Master Avançado e regras das OMDs 002, 006, 013 e 014",
+        "pdf_url": "/api/pdf/guia/lideranca_lider_lm_lma"
+      },
+      {
+        "id": "campori_dsa_2027_guia",
+        "titulo": "VI Campori Sul-Americano DSA 2027 — Orientações e Boletins",
+        "subtitulo": "Regras gerais de inscrição, requisitos prévios do clube, pontuação e boletins oficiais 2026.",
+        "categoria": "CAMPORI",
+        "categoria_rotulo": "Campori Sul-Americano & Eventos DSA",
+        "badge": "Campori DSA 2027",
+        "emblema_url": "/emblems/d2_28724e77aa.png",
+        "resumo_markdown": "\n- **Documentos Oficiais Indexados:** *Manual de Orientações VI Campori DSA 2027*, *Manual de Eventos* e *Boletins Oficiais Nº 01/2026 e Nº 02/2026*.\n- **Preparação do Clube:** Cadastro e seguro anual em dia no SGC, cumprimento dos pré-requisitos comunitários, espirituais e administrativos nos prazos de cada etapa, padronização do uniforme e estrutura de cozinha/área de acampamento.\n- **Acessibilidade:** Estrutura oficial de acolhimento (*Espaço da Calma MAP/MDA*) para desbravadores com necessidades sensoriais.\n",
+        "pergunta_consulta": "Quais são as principais orientações, datas, eventos e regras dos Boletins Oficiais 2026 para o VI Campori Sul-Americano da DSA 2027?",
+        "tema_simulado": "Manual de Orientações e Boletins Oficiais do VI Campori Sul-Americano da DSA 2027",
+        "pdf_url": "/api/pdf/guia/campori_dsa_2027_guia"
+      }
+    ],
+    "manuais": []
+  }
+}

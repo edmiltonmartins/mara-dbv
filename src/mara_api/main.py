@@ -227,6 +227,9 @@ def criar_aplicacao(
             "http://localhost:3000",
             "http://127.0.0.1:3000",
             "http://localhost:8501",
+            "https://localhost",
+            "http://localhost",
+            "capacitor://localhost",
             "https://mara.infinitosoft.com",
         ],
         allow_credentials=True,
@@ -789,6 +792,9 @@ def criar_aplicacao(
             secure=request.url.scheme == "https",
             path="/",
         )
+        origem = (request.headers.get("origin") or "").strip().lower()
+        if origem in ("https://localhost", "capacitor://localhost"):
+            return {"autenticado": True, "token": token}
         return {"autenticado": True}
 
     @app.post("/api/admin/logout")

@@ -36,5 +36,13 @@ web/.next/
 web/out/
 web/next-env.d.ts
 web/tsconfig.tsbuildinfo
-web/android/
+web/android/.gradle/
+web/android/build/
+web/android/app/build/
+web/android/app/release/
+web/android/app/src/main/assets/public/
+web/android/capacitor-cordova-android-plugins/
+web/android/local.properties
+*.keystore
+*.jks
 web/ios/

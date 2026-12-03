@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Edmilton Cabral Martins Junior <junior.edmilton@gmail.com>
 
+import { Capacitor } from "@capacitor/core";
+import { Directory, Filesystem } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
 import {
   lerCacheBiblioteca,
   lerCacheConversaDetalhe,
@@ -24,17 +27,76 @@ import type {
 } from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "";
+const CHAVE_ADMIN_NATIVO = "mara_native_admin_token";
+
+const EMBLEMAS_LOCAIS: Record<string, string> = {
+  "/api/emblems/d1": "/emblems/d1.png",
+  "/api/emblems/infinito": "/emblems/infinito.svg",
+  "/api/emblems/D1/Imagem 005.jpg": "/emblems/imagem_005_d8e449bbf4.png",
+  "/api/emblems/L1/globo-lider-desbravador.jpg": "/emblems/globo_lider_desbravador_b7c92c9030.png",
+  "/api/emblems/D2/JPG/D2.jpg": "/emblems/d2_28724e77aa.png",
+  "/api/emblems/Classes/b1_amigo.png": "/emblems/b1_amigo_cefc0a36e3.png",
+  "/api/emblems/Classes/b3_pesquisador.png": "/emblems/b3_pesquisador_e639151dc5.png",
+  "/api/emblems/Classes/b6_guia.png": "/emblems/b6_guia_0c52b03f16.png",
+  "/api/emblems/D3/JPG/D3_a.jpg": "/emblems/d3_a_b5e6e62c21.png",
+  "/api/emblems/D1/JPG/D1.jpg": "/emblems/d1_e4ad09494d.png",
+  "/api/emblems/Classes/master_guilde_logo.png": "/emblems/master_guilde_logo_e4af039b4b.png",
+  "/api/emblems/D4/JPG/D4_a.jpg": "/emblems/d4_a_54e048f3ad.png",
+};
+
+interface SementeOffline {
+  health: HealthMetadata;
+  library: BibliotecaPayload;
+}
+
+let sementePromise: Promise<SementeOffline | null> | null = null;
+
+async function carregarSementeOffline(): Promise<SementeOffline | null> {
+  if (!sementePromise) {
+    sementePromise = fetch("/offline-seed.json")
+      .then((r) => (r.ok ? (r.json() as Promise<SementeOffline>) : null))
+      .catch(() => null);
+  }
+  return sementePromise;
+}
 
 export function resolverUrlApi(caminho: string): string {
+  if (EMBLEMAS_LOCAIS[caminho]) {
+    return EMBLEMAS_LOCAIS[caminho];
+  }
   if (caminho.startsWith("http://") || caminho.startsWith("https://")) {
     return caminho;
   }
   return `${API_BASE}${caminho}`;
 }
 
+function obterTokenAdminNativo(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.sessionStorage.getItem(CHAVE_ADMIN_NATIVO) || "";
+  } catch {
+    return "";
+  }
+}
+
+function salvarTokenAdminNativo(token: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      window.sessionStorage.setItem(CHAVE_ADMIN_NATIVO, token);
+    } else {
+      window.sessionStorage.removeItem(CHAVE_ADMIN_NATIVO);
+    }
+  } catch {
+    // ignora ambientes restritos
+  }
+}
+
 function cabecalhosPadrao(extra?: Record<string, string>): Record<string, string> {
+  const tokenAdmin = obterTokenAdminNativo();
   return {
     "X-Device-Id": obterOuCriarDeviceId(),
+    ...(tokenAdmin ? { "X-Admin-Token": tokenAdmin } : {}),
     ...(extra || {}),
   };
 }
@@ -62,6 +124,8 @@ export async function buscarHealth(): Promise<HealthMetadata> {
   } catch (err) {
     const cache = lerCacheHealth();
     if (cache) return cache;
+    const semente = await carregarSementeOffline();
+    if (semente?.health) return semente.health;
     throw err;
   }
 }
@@ -83,6 +147,11 @@ export async function buscarBiblioteca(): Promise<{
     const cache = lerCacheBiblioteca();
     if (cache) {
       return { dados: cache, offlineFallback: true };
+    }
+    const semente = await carregarSementeOffline();
+    if (semente?.library) {
+      salvarCacheBiblioteca(semente.library);
+      return { dados: semente.library, offlineFallback: true };
     }
     throw err;
   }
@@ -264,7 +333,7 @@ export async function baixarPdfResposta(params: {
   });
   if (!resp.ok) throw new Error(await extrairErroHttp(resp));
   const blob = await resp.blob();
-  dispararDownloadBlob(blob, params.modo_quiz ? "simulado_mara.pdf" : "estudo_mara.pdf");
+  await dispararDownloadBlob(blob, params.modo_quiz ? "simulado_mara.pdf" : "estudo_mara.pdf");
 }
 
 export async function baixarPdfConversa(conversaId: string): Promise<void> {
@@ -274,10 +343,48 @@ export async function baixarPdfConversa(conversaId: string): Promise<void> {
   });
   if (!resp.ok) throw new Error(await extrairErroHttp(resp));
   const blob = await resp.blob();
-  dispararDownloadBlob(blob, `caderno_${conversaId}.pdf`);
+  await dispararDownloadBlob(blob, `caderno_${conversaId}.pdf`);
 }
 
-function dispararDownloadBlob(blob: Blob, nomeArquivo: string): void {
+export async function baixarPdfGuiaBiblioteca(guiaId: string): Promise<void> {
+  const resp = await fetch(resolverUrlApi(`/api/pdf/guia/${encodeURIComponent(guiaId)}`), {
+    credentials: "include",
+    headers: cabecalhosPadrao(),
+  });
+  if (!resp.ok) throw new Error(await extrairErroHttp(resp));
+  const blob = await resp.blob();
+  await dispararDownloadBlob(blob, `guia_mara_${guiaId}.pdf`);
+}
+
+function blobParaBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const resultado = typeof reader.result === "string" ? reader.result : "";
+      const idx = resultado.indexOf(",");
+      resolve(idx >= 0 ? resultado.slice(idx + 1) : resultado);
+    };
+    reader.onerror = () => reject(new Error("Falha ao ler arquivo PDF."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function dispararDownloadBlob(blob: Blob, nomeArquivo: string): Promise<void> {
+  if (typeof window !== "undefined" && Capacitor.isNativePlatform()) {
+    const base64Data = await blobParaBase64(blob);
+    const gravado = await Filesystem.writeFile({
+      path: nomeArquivo,
+      data: base64Data,
+      directory: Directory.Cache,
+    });
+    await Share.share({
+      title: nomeArquivo,
+      url: gravado.uri,
+      dialogTitle: "Salvar ou compartilhar PDF da Mara",
+    });
+    return;
+  }
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -321,9 +428,18 @@ export async function loginAdmin(senha: string): Promise<void> {
     body: JSON.stringify({ senha }),
   });
   if (!resp.ok) throw new Error(await extrairErroHttp(resp));
+  try {
+    const dados = await resp.json();
+    if (typeof dados?.token === "string" && dados.token) {
+      salvarTokenAdminNativo(dados.token);
+    }
+  } catch {
+    // cookie HttpOnly padrão na web
+  }
 }
 
 export async function logoutAdmin(): Promise<void> {
+  salvarTokenAdminNativo(null);
   await fetch(resolverUrlApi("/api/admin/logout"), {
     method: "POST",
     credentials: "include",

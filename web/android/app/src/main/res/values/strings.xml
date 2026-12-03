@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Mara DBV</string>
+    <string name="title_activity_main">Mara DBV</string>
+    <string name="package_name">com.infinitosoft.mara</string>
+    <string name="custom_url_scheme">com.infinitosoft.mara</string>
+</resources>
