@@ -2,6 +2,12 @@
 # Cartão Oficial: Classe de Guia e Guia de Exploração (15 anos - DSA)
 Fonte Oficial DSA: https://www.adventistas.org/pt/desbravadores/classes/guia-e-guia-de-exploracao/
 
+**Ficha Oficial da Classe (Manual Administrativo DSA, pág. 106-107 / OMD 021):**
+- **Classe Regular:** Guia | **Classe Avançada:** Guia de Exploração
+- **Idade Mínima:** 15 anos
+- **Cor Oficial da Classe (cartão, divisa e bóton):** **Amarelo** (Ouro)
+- **Livro Oficial da Classe (OMD 021/2024):** *O livro amargo* (além do livro do Clube de Leitura do ano)
+
 #### REQUISITOS
 
 **I. GERAIS**

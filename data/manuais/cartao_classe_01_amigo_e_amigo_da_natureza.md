@@ -2,6 +2,12 @@
 # Cartão Oficial: Classe de Amigo e Amigo da Natureza (10 anos - DSA)
 Fonte Oficial DSA: https://www.adventistas.org/pt/desbravadores/classes/amigo-e-amigo-da-natureza/
 
+**Ficha Oficial da Classe (Manual Administrativo DSA, pág. 106-107 / OMD 015 / OMD 021):**
+- **Classe Regular:** Amigo | **Classe Avançada:** Amigo da Natureza
+- **Idade Mínima:** 10 anos
+- **Cor Oficial da Classe (cartão, divisa e bóton):** **Azul**
+- **Livro Oficial da Classe:** *Vaso de Barro* (além do livro do Clube de Leitura Juvenil do ano)
+
 #### REQUISITOS
 
 **I. GERAIS**

@@ -2,6 +2,12 @@
 # Cartão Oficial: Classe de Excursionista e Excursionista na Mata (14 anos - DSA)
 Fonte Oficial DSA: https://www.adventistas.org/pt/desbravadores/classes/excursionista-e-excursionista-na-mata/
 
+**Ficha Oficial da Classe (Manual Administrativo DSA, pág. 106-107 / OMD 021):**
+- **Classe Regular:** Excursionista | **Classe Avançada:** Excursionista na Mata
+- **Idade Mínima:** 14 anos
+- **Cor Oficial da Classe (cartão, divisa e bóton):** **Roxo** (também referenciado como Vinho/Bordô em divisas de tecido)
+- **Livro Oficial da Classe (OMD 021/2024):** *O fim do começo* (além do livro do Clube de Leitura do ano)
+
 #### REQUISITOS
 
 **I. GERAIS**

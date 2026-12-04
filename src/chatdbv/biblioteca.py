@@ -57,12 +57,12 @@ CATALOGO_BIBLIOTECA: list[ItemBiblioteca] = [
         logo_relativo="L1/globo-lider-desbravador.jpg",
         badge="Emblemas Oficiais",
         resumo_markdown="""
-- **Emblema D1:** Triângulo equilátero com fundo vermelho, escudo branco, espada azul e inscrição *DESBRAVADORES*. Usado na manga direita da camisa/blusa do uniforme de gala e no boné.
-- **Emblema D2:** Triângulo com globo ao fundo (sem o nome escrito). Usado no **prendedor de lenço (argola)** e na **fivela do cinto**.
-- **Emblema D3:** Triângulo simplificado com fundo vermelho e linhas em amarelo/preto. Usado no **lenço oficial amarelo** e no uniforme de atividades.
-- **Emblema D4:** Tira curva em tecido com borda vermelha e inscrição *CLUBE DE DESBRAVADORES* + nome do clube.
-- **Emblema L1 (Líder):** Octógono com globo e D3 centralizado — exclusivo para Líderes investidos.
-- **Emblemas L2, L3 e L4:** Insígnias de **Líder Master** (1 estrela) e **Líder Master Avançado** (2 estrelas).
+- **Emblema D1:** Triângulo equilátero invertido com fundo vermelho, escudo branco, espada azul e inscrição **DESBRAVADORES** na faixa superior. Usado na **manga direita** da camisa/blusa de gala, na Bandeira Oficial, no Bandeirim e no boné.
+- **Emblema D2:** Triângulo invertido **sem o nome DESBRAVADORES** na faixa superior. Usado no **prendedor de lenço (arganel)** e na **fivela do cinto**.
+- **Emblema D3:** Triângulo em perspectiva sobre o globo verde com o mapa branco da **América do Sul** — usado em camisetas e uniformes de atividades.
+- **Emblema D4:** Globo ovalado com linhas amarelas, borda verde-petróleo e o triângulo D2 ao centro (organização mundial). Usado na **manga esquerda** do uniforme de gala, no **lenço oficial amarelo** e na **faixa de especialidades**.
+- **Emblema L1 (Líder):** Octógono azul-marinho com globo terrestre e **6 estrelas douradas** — exclusivo para Líderes investidos (substitui o D4 na manga esquerda).
+- **Emblemas L2, L3 e L4:** **L2** = Globo de **Líder Máster** (triângulo vermelho + estrela prateada de 7 pontas); **L3** = Globo de **Líder Máster Avançado** (triângulo azul + estrela dourada de 7 pontas); **L4** = Emblema de atividades do Clube de Líderes.
 """,
         pergunta_consulta="Qual é a diferença de aplicação entre os emblemas D1, D2, D3, D4 e os emblemas de liderança L1, L2, L3 e L4 segundo o RUD?",
         tema_simulado="Gere um simulado sobre os emblemas D1, D2, D3, D4 e L1 a L4 e suas aplicações no uniforme.",

@@ -45,4 +45,7 @@ web/android/capacitor-cordova-android-plugins/
 web/android/local.properties
 *.keystore
 *.jks
+*.apk
+*.aab
+apk/
 web/ios/

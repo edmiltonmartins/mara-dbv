@@ -15,7 +15,7 @@ import json
 import math
 import re
 import sqlite3
-import unicodedata
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -24,9 +24,53 @@ import numpy as np
 
 from .chunking import Chunk
 from .config import RAIZ, Config
-from .embeddings import radical_pt
+from .embeddings import expandir_termos_dominio, normalizar_texto_busca, radical_pt
 
 RRF_K = 60  # constante padrão de Reciprocal Rank Fusion
+BM25_K1 = 1.5
+BM25_B = 0.72
+
+STOPWORDS_BUSCA = {
+    "que", "qual", "quais", "como", "para", "dos", "das", "nos", "nas",
+    "uma", "uns", "umas", "por", "com", "sobre", "segundo", "pelo", "pela",
+    "pelos", "pelas", "sao", "tem", "ter", "ser", "esta", "este", "isso",
+    "essa", "esse", "onde", "quando", "quem", "porque", "mais", "muito",
+    "pode", "podem", "deve", "devem", "fazer", "falar", "dizer", "traga",
+    "toda", "todo", "todos", "todas", "forma", "correta", "correto",
+    "manual", "manuais", "clube", "clubes", "desbravador", "desbravadores",
+    "dsa", "entao", "significa", "significado", "explica", "explicar",
+    "existe", "existem", "queria", "saber", "diga", "fale", "mostrar",
+}
+
+
+def extrair_termos_nucleo_consulta(consulta_norm: str) -> list[str]:
+    """Extrai tokens significativos da pergunta por palavra inteira (incluindo idades
+    numéricas de 2 dígitos, siglas D1-D4/L1-L4 e o marcador preservado `nocorda`)."""
+    brutos = re.findall(r"[a-z0-9_]{2,}", consulta_norm)
+    termos = [
+        t
+        for t in brutos
+        if t not in STOPWORDS_BUSCA
+        and (
+            len(t) >= 3
+            or t.isdigit()
+            or re.fullmatch(r"(?:d[1-4]|l[1-4]|lm|vi|mm|cm|km|ne)", t)
+        )
+    ]
+    return list(dict.fromkeys(termos))
+
+
+def _indexar_documento_lexical(texto: str) -> tuple[Counter[str], Counter[str], set[str], int]:
+    """Pré-tokeniza um chunk por palavra inteira para cálculo exato de Okapi BM25,
+    impedindo falsos positivos de substring (ex.: 'cor' em 'corda'/'decorar')."""
+    norm = normalizar_texto_busca(texto)
+    tokens = re.findall(r"[a-z0-9_]{2,}", norm)
+    tf_palavras = Counter(tokens)
+    tf_radicais = Counter(
+        rad for rad in (radical_pt(t) for t in tokens) if len(rad) >= 4
+    )
+    bigramas = {f"{tokens[j]}_{tokens[j + 1]}" for j in range(len(tokens) - 1)}
+    return tf_palavras, tf_radicais, bigramas, max(len(tokens), 1)
 
 
 def _remover_selo_cabecalho(texto: str) -> str:
@@ -47,6 +91,7 @@ def filtrar_trechos_relevantes(
     recorte = candidatos[:top_k]
     melhor_sim = max(t.similaridade for t in recorte)
     limiar_rrf_lexical = (1.0 / (RRF_K + 1)) + 1e-6
+    limiar_rrf_forte = 0.026
     tem_algum_lexical = any(t.score_rrf > limiar_rrf_lexical for t in recorte)
 
     relevantes: list[TrechoRecuperado] = []
@@ -57,8 +102,12 @@ def filtrar_trechos_relevantes(
             continue
 
         if tem_algum_lexical:
-            # Se o trecho bate nos termos da pergunta (match lexical RRF), mantém com limiar vetorial flexível
-            if tem_lexical and (idx == 0 or t.similaridade >= 0.20):
+            # Mantém hits lexicais fortes (Top-3 com RRF sólido) mesmo em consultas curtas
+            if tem_lexical and (
+                idx == 0
+                or (idx < 3 and t.score_rrf >= limiar_rrf_forte)
+                or t.similaridade >= 0.14
+            ):
                 relevantes.append(t)
             elif not tem_lexical and t.similaridade >= max(0.62, melhor_sim - 0.06):
                 relevantes.append(t)
@@ -402,7 +451,7 @@ class PostgresRepositorio:
             "cat": filtro_cat,
             "cand": limite_candidatos,
             "rrf_k": RRF_K,
-            "top_k": top_k,
+            "top_k": max(top_k * 3, 18),
         }
         with self._conectar() as conn, conn.cursor() as cur:
             cur.execute(sql, params)
@@ -419,6 +468,33 @@ class PostgresRepositorio:
                 )
                 for r in cur.fetchall()
             ]
+            if brutos:
+                q_norm = normalizar_texto_busca(texto_consulta)
+                termos_q = extrair_termos_nucleo_consulta(q_norm)
+                if termos_q:
+                    reranked: list[TrechoRecuperado] = []
+                    for t in brutos:
+                        tf_w, tf_r, _, _ = _indexar_documento_lexical(f"{t.manual_titulo}\n{t.texto}")
+                        cob = sum(
+                            1
+                            for w in termos_q
+                            if w in tf_w or (len(radical_pt(w)) >= 4 and radical_pt(w) in tf_r)
+                        ) / len(termos_q)
+                        bonus = 0.008 * (cob ** 2)
+                        reranked.append(
+                            TrechoRecuperado(
+                                chunk_id=t.chunk_id,
+                                manual_titulo=t.manual_titulo,
+                                arquivo=t.arquivo,
+                                categoria=t.categoria,
+                                pagina=t.pagina,
+                                texto=t.texto,
+                                similaridade=t.similaridade,
+                                score_rrf=t.score_rrf + bonus,
+                            )
+                        )
+                    reranked.sort(key=lambda x: (x.score_rrf, x.similaridade), reverse=True)
+                    brutos = reranked
             return filtrar_trechos_relevantes(brutos, top_k=top_k)
 
     def registrar_feedback(self, pergunta: str, resposta: str, positivo: bool) -> None:
@@ -562,7 +638,13 @@ class SqliteRepositorio:
     def __init__(self, caminho_db: Path | None = None) -> None:
         self.caminho_db = caminho_db or (RAIZ / "data" / "chatdbv_local.sqlite")
         self.caminho_db.parent.mkdir(parents=True, exist_ok=True)
-        self._cache_chunks: tuple[list[tuple], np.ndarray, list[str]] | None = None
+        self._cache_chunks: tuple[
+            list[tuple],
+            np.ndarray,
+            list[tuple[Counter[str], Counter[str], set[str], int]],
+            float,
+            dict[tuple[int, int], tuple[int, str]],
+        ] | None = None
 
     def _conectar(self) -> sqlite3.Connection:
         conn = sqlite3.connect(str(self.caminho_db))
@@ -710,7 +792,15 @@ class SqliteRepositorio:
             )
             return [Chunk(pagina=int(r[0]), ordem=int(r[1]), texto=r[2]) for r in cur.fetchall()]
 
-    def _carregar_indice_em_memoria(self) -> tuple[list[tuple], np.ndarray, list[str], dict[tuple[int, int], tuple[int, str]]]:
+    def _carregar_indice_em_memoria(
+        self,
+    ) -> tuple[
+        list[tuple],
+        np.ndarray,
+        list[tuple[Counter[str], Counter[str], set[str], int]],
+        float,
+        dict[tuple[int, int], tuple[int, str]],
+    ]:
         if self._cache_chunks is not None:
             return self._cache_chunks
         sql = """
@@ -721,22 +811,16 @@ class SqliteRepositorio:
         with self._conectar() as conn:
             brutas = conn.execute(sql).fetchall()
         if not brutas:
-            vazio = ([], np.zeros((0, 768), dtype=np.float32), [], {})
+            vazio = ([], np.zeros((0, 768), dtype=np.float32), [], 1.0, {})
             self._cache_chunks = vazio
             return vazio
 
         metas = [(r[0], r[1], r[2], r[3], r[4], r[5], int(r[7]), int(r[8])) for r in brutas]
         mat = np.asarray([json.loads(r[6]) for r in brutas], dtype=np.float32)
-        textos_norm = [
-            "".join(
-                ch
-                for ch in unicodedata.normalize("NFKD", f"{r[1]} \n {r[5]}".lower())
-                if not unicodedata.combining(ch)
-            )
-            for r in brutas
-        ]
+        docs_lex = [_indexar_documento_lexical(f"{r[1]} \n {r[5]}") for r in brutas]
+        avg_dl = sum(d[3] for d in docs_lex) / max(len(docs_lex), 1)
         mapa_ordem = {(int(r[7]), int(r[8])): (int(r[4]), str(r[5])) for r in brutas}
-        self._cache_chunks = (metas, mat, textos_norm, mapa_ordem)
+        self._cache_chunks = (metas, mat, docs_lex, avg_dl, mapa_ordem)
         return self._cache_chunks
 
     def buscar_hibrido(
@@ -747,7 +831,9 @@ class SqliteRepositorio:
         categoria: str | None = None,
     ) -> list[TrechoRecuperado]:
         filtro_cat = categoria if (categoria and categoria != "TODAS") else None
-        metas_todas, mat_todas, norm_todas, mapa_ordem = self._carregar_indice_em_memoria()
+        metas_todas, mat_todas, docs_lex_todas, avg_dl_global, mapa_ordem = (
+            self._carregar_indice_em_memoria()
+        )
         if not metas_todas:
             return []
 
@@ -757,82 +843,119 @@ class SqliteRepositorio:
                 return []
             linhas = [metas_todas[i] for i in idxs]
             mat = mat_todas[idxs]
-            textos_lower = [norm_todas[i] for i in idxs]
+            docs_lex = [docs_lex_todas[i] for i in idxs]
+            avg_dl = sum(d[3] for d in docs_lex) / max(len(docs_lex), 1)
         else:
             linhas = metas_todas
             mat = mat_todas
-            textos_lower = norm_todas
+            docs_lex = docs_lex_todas
+            avg_dl = avg_dl_global
 
         q_vec = np.asarray(vetor_consulta, dtype=np.float32)
         q_norm = np.linalg.norm(q_vec)
         if q_norm > 0:
             q_vec = q_vec / q_norm
 
-        consulta_norm = "".join(
-            ch
-            for ch in unicodedata.normalize("NFKD", texto_consulta.lower())
-            if not unicodedata.combining(ch)
-        )
+        consulta_norm = normalizar_texto_busca(texto_consulta)
         paginas_pedidas = [
             int(p) for p in re.findall(r"\bpag(?:ina)?s?\.?\s*(\d{1,3})\b", consulta_norm)
         ]
 
-        stopwords = {
-            "que", "qual", "quais", "como", "para", "dos", "das", "nos", "nas",
-            "uma", "por", "com", "sobre", "segundo", "pelo", "pela", "sao", "tem",
-            "manual", "clube", "desbravador", "desbravadores", "dsa", "entao",
-            "forma", "correta", "deve", "fazer", "falar", "dizer", "traga", "toda",
+        termos_unicos = extrair_termos_nucleo_consulta(consulta_norm)
+        menciona_omd = bool({"omd", "retificacao", "retifica", "ne"} & set(termos_unicos))
+        radicais_por_termo = {
+            t: radical_pt(t) for t in termos_unicos if len(radical_pt(t)) >= 4
         }
-        termos = [
-            t
-            for t in re.findall(r"[a-z0-9]{2,}", consulta_norm)
-            if t not in stopwords
-            and (len(t) >= 3 or re.fullmatch(r"(?:d[1-4]|l[1-4]|lm|vi)", t))
+        radicais_unicos = list(dict.fromkeys(radicais_por_termo.values()))
+
+        termos_expansao = [
+            e
+            for e in expandir_termos_dominio(set(termos_unicos), consulta_norm)
+            if e not in termos_unicos
         ]
 
         sims_arr = mat @ q_vec
         sims = [float(x) for x in sims_arr]
 
-        scores_lex: list[float] = []
-        termos_unicos = list(dict.fromkeys(termos))
-        radicais_unicos = list(
-            dict.fromkeys(radical_pt(t) for t in termos_unicos if len(radical_pt(t)) >= 4)
-        )
         n_docs = len(linhas)
         idf = {
-            t: math.log((n_docs + 1) / (sum(1 for txt in textos_lower if t in txt) + 1)) + 1.0
+            t: math.log(
+                1.0
+                + (n_docs - sum(1 for d in docs_lex if t in d[0]) + 0.5)
+                / (sum(1 for d in docs_lex if t in d[0]) + 0.5)
+            )
             for t in termos_unicos
         }
         idf_rad = {
-            r: math.log((n_docs + 1) / (sum(1 for txt in textos_lower if r in txt) + 1)) + 1.0
+            r: math.log(
+                1.0
+                + (n_docs - sum(1 for d in docs_lex if r in d[1]) + 0.5)
+                / (sum(1 for d in docs_lex if r in d[1]) + 0.5)
+            )
             for r in radicais_unicos
         }
-        bigramas = [
-            f"{termos_unicos[k]} {termos_unicos[k + 1]}"
+        idf_exp = {
+            e: math.log(
+                1.0
+                + (n_docs - sum(1 for d in docs_lex if e in d[0]) + 0.5)
+                / (sum(1 for d in docs_lex if e in d[0]) + 0.5)
+            )
+            for e in termos_expansao
+        }
+        bigramas_q = [
+            f"{termos_unicos[k]}_{termos_unicos[k + 1]}"
             for k in range(len(termos_unicos) - 1)
         ]
-        pares_radicais = [
-            (radicais_unicos[k], radicais_unicos[k + 1])
-            for k in range(len(radicais_unicos) - 1)
-        ]
+
+        scores_lex: list[float] = []
+        cobertura_doc: list[float] = []
+        total_nucleo = len(termos_unicos)
 
         for idx_linha in range(n_docs):
-            texto_lower = textos_lower[idx_linha]
+            tf_w, tf_r, bgs, dl = docs_lex[idx_linha]
+            norm_dl = 1.0 - BM25_B + BM25_B * (dl / max(avg_dl, 1.0))
             score_l = 0.0
+            cobertos = 0
+
             for t in termos_unicos:
-                cnt = texto_lower.count(t)
+                cnt = tf_w.get(t, 0)
+                rad = radicais_por_termo.get(t)
+                cnt_r = tf_r.get(rad, 0) if rad else 0
                 if cnt > 0:
-                    score_l += idf[t] * (1.0 + 0.25 * min(cnt, 4))
-            for rad in radicais_unicos:
-                cnt_r = texto_lower.count(rad)
-                if cnt_r > 0:
-                    score_l += idf_rad[rad] * 0.85 * (1.0 + 0.20 * min(cnt_r, 4))
-            for bg in bigramas:
-                if bg in texto_lower:
-                    score_l += 2.5
-            for r1, r2 in pares_radicais:
-                if r1 in texto_lower and r2 in texto_lower:
-                    score_l += 1.8
+                    cobertos += 1
+                    score_l += idf[t] * (
+                        (cnt * (BM25_K1 + 1.0)) / (cnt + BM25_K1 * norm_dl)
+                    )
+                elif cnt_r > 0 and rad is not None:
+                    cobertos += 1
+                    score_l += (
+                        idf_rad[rad]
+                        * 0.72
+                        * ((cnt_r * (BM25_K1 + 1.0)) / (cnt_r + BM25_K1 * norm_dl))
+                    )
+
+            for bg in bigramas_q:
+                if bg in bgs:
+                    score_l += 3.0
+
+            cob = (cobertos / total_nucleo) if total_nucleo > 0 else 0.0
+            cobertura_doc.append(cob)
+
+            # Expansão semântica de atributo só bonifica chunks que já ancoram no núcleo da pergunta
+            if cobertos >= 1 and termos_expansao:
+                peso_exp = 0.42 if cob >= 0.66 else 0.18
+                for exp in termos_expansao:
+                    cnt_e = tf_w.get(exp, 0)
+                    if cnt_e > 0:
+                        score_l += (
+                            idf_exp[exp]
+                            * peso_exp
+                            * ((cnt_e * (BM25_K1 + 1.0)) / (cnt_e + BM25_K1 * norm_dl))
+                        )
+
+            if score_l > 0.0 and total_nucleo > 0:
+                score_l *= 0.45 + 1.10 * (cob ** 2)
+
             scores_lex.append(score_l)
 
         ordem_sem = sorted(range(n_docs), key=lambda i: sims[i], reverse=True)
@@ -846,9 +969,14 @@ class SqliteRepositorio:
         for i, linha in enumerate(linhas):
             rrf = 1.0 / (RRF_K + rank_sem[i])
             if i in rank_lex:
-                rrf += 1.0 / (RRF_K + rank_lex[i])
-                if linha[5].startswith("[NORMA ATUALIZADORA OFICIAL DSA"):
-                    rrf *= 1.10
+                cob_i = cobertura_doc[i]
+                rrf += (1.35 / (RRF_K + rank_lex[i])) + (
+                    0.005 * cob_i if cob_i >= 0.66 else 0.0
+                )
+                if linha[5].startswith("[NORMA ATUALIZADORA OFICIAL DSA") and (
+                    cob_i >= 0.75 or menciona_omd
+                ):
+                    rrf *= 1.12
             # Penaliza páginas de Sumário (pontilhados longos .......) para priorizar o conteúdo real
             if "........" in linha[5]:
                 rrf *= 0.25

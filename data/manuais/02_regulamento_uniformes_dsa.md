@@ -6,22 +6,35 @@
 O uniforme do Clube de Desbravadores na Divisão Sul-Americana (DSA) identifica o membro, promove disciplina, igualdade e testemunho cristão. Nenhum clube, região ou campo pode alterar cores, tecidos ou posições de insígnias sem aprovação da DSA.
 
 **Os três uniformes regulamentares são:**
-1. **Uniforme de Gala (Oficial):** Camisa/blusa cáqui (bege padrão DSA), calça ou saia verde-petróleo, lenço amarelo oficial com arganel (prendedor), cinto verde-petróleo com fivela prateada com emblema D3, meias pretas (masculino) ou meia-calça cor da pele/soquete (feminino), sapato social preto e faixa de especialidades.
-2. **Uniforme de Atividades do Campo (Associação/Missão):** Camiseta padronizada pelo campo local, boné e calça/bermuda de atividades.
-3. **Uniforme de Atividades do Clube:** Camiseta personalizada do próprio clube (aprovada pela diretoria e coordenação regional), usada em acampamentos, reuniões de domingo e projetos comunitários.
+1. **Uniforme de Gala (Oficial):** Camisa/blusa cáqui (bege padrão DSA), calça ou saia verde-petróleo, lenço amarelo oficial com prendedor (arganel com emblema D2), cinto verde-petróleo com fivela prateada com emblema D2 em relevo, meias pretas (masculino) ou meia-calça cor da pele/soquete (feminino), sapato social preto e faixa de especialidades.
+2. **Uniforme de Atividades do Campo (Associação/Missão):** Camiseta padronizada pelo campo local, boné e calça/bermuda de atividades (com emblema de atividades D3).
+3. **Uniforme de Atividades do Clube:** Camiseta personalizada do próprio clube (aprovada pela diretoria e coordenação regional, sem estampa militar/camuflada), usada em acampamentos, reuniões de domingo e projetos comunitários.
 
 --- PAGINA 2 ---
-## 2. Posicionamento das Insígnias nas Mangas (Uniforme de Gala)
+## 2. Posicionamento das Insígnias nas Mangas e Emblemas Oficiais (D1 a D4 e L1 a L4)
 
 **Manga Direita (visto por quem veste):**
-- **Tira com o Nome do Clube (Crescente):** Costurada na parte superior da manga direita, a **2 cm** abaixo da costura do ombro.
-- **Tira de Cargo:** Quando o membro possui cargo (Diretor, Diretor Associado, Conselheiro, Instrutor, Secretário, Tesoureiro, Capelão ou Capitão de Unidade), fica centralizada a **0,5 cm** abaixo da tira do nome do clube.
-- **Emblema D2 (Mundo com o Triângulo):** Centralizado na manga direita, a **7 cm** abaixo da costura do ombro (ou 1,5 cm abaixo da tira de cargo, quando houver).
+- **Tira com o Nome do Clube (Crescente):** Costurada na parte superior da manga direita, a **15 mm (1,5 cm)** abaixo da costura do ombro.
+- **Tira de Cargo:** Quando o membro possui cargo (Diretor, Diretor Associado, Conselheiro, Instrutor, Secretário, Tesoureiro, Capelão ou Capitão de Unidade), fica centralizada entre a tira do nome do clube e o Emblema D1.
+- **Emblema D1 (Triângulo Oficial com inscrição DESBRAVADORES):** Centralizado na **manga direita**, a **50 mm (5,0 cm)** abaixo da costura do ombro quando não há tira de cargo (ou **70 mm / 7,0 cm** da costura do ombro quando há tira de cargo).
 
 **Manga Esquerda (visto por quem veste):**
-- **Distintivo de Campo (Emblema da Associação/Missão):** Costurado a **2 cm** abaixo da costura do ombro esquerdo.
-- **Emblema D1 (Triângulo Oficial dos Desbravadores):** Centralizado a **1,5 cm** abaixo do distintivo do campo (aproximadamente 6,5 cm a 7 cm da costura do ombro).
-- **Divisa de Classes (ou Estrelas de Tempo de Serviço para Líderes):** Posicionada abaixo do emblema D1, respeitando a distância regulamentar.
+- **Distintivo do Campo (Emblema da Associação/Missão):** Costurado a **15 mm (1,5 cm)** abaixo da costura do ombro esquerdo.
+- **Emblema D4 (Globo da Organização Mundial dos Desbravadores) ou L1/L2/L3 (para Líderes investidos):** Centralizado na **manga esquerda**, abaixo do distintivo do campo.
+- **Divisa de Classes (em ordem decrescente: Guia no topo até Amigo na base) e Estrelas de Tempo de Serviço:** Posicionadas na manga esquerda, abaixo do globo D4 (ou abaixo do emblema de liderança L1/L2/L3).
+
+**Especificação dos Emblemas Oficiais (RUD / DSA):**
+- **Emblema D1:** Triângulo equilátero invertido com fundo vermelho, faixa superior amarela com o nome **DESBRAVADORES**, escudo branco e espada azul. Usado na **manga direita** do uniforme de gala, na **Bandeira Oficial** (30 × 30 cm), no **Bandeirim de Unidade** (10 × 10 cm) e no boné.
+- **Emblema D2:** Triângulo invertido **sem o nome DESBRAVADORES** na faixa superior. Usado no **prendedor de lenço (arganel)** e na **fivela do cinto**.
+- **Emblema D3:** Triângulo em perspectiva sobre o globo verde com o mapa branco da América do Sul. Emblema informal/de atividades usado em camisetas de atividades, agasalhos e coletes.
+- **Emblema D4:** Globo ovalado com linhas amarelas, borda verde-petróleo e o triângulo D2 ao centro (representa a organização mundial). Usado na **manga esquerda** do uniforme de gala, no **lenço oficial amarelo** e na **faixa de especialidades**.
+- **Emblema L1:** Octógono azul-marinho com borda amarela, globo terrestre ao centro e **6 estrelas douradas** (representando as 6 classes regulares). Insígnia oficial de **Líder** investido (substitui o D4 na manga esquerda e identifica o lenço de Líder).
+- **Emblema L2:** Globo ovalado com triângulo **vermelho** ao fundo e **estrela prateada de 7 pontas** ao centro — insígnia oficial de **Líder Máster (LM)**.
+- **Emblema L3:** Globo ovalado com triângulo **azul** ao fundo e **estrela dourada de 7 pontas** ao centro — insígnia oficial de **Líder Máster Avançado (LMA)**.
+- **Emblema L4:** Triângulo em perspectiva sobreposto ao octógono L1 — emblema oficial de atividades do **Clube de Líderes**.
+
+**Bandeira Oficial dos Desbravadores (RUD / Manual Administrativo):**
+- Projetada em **1948** pelo Pr. **Henry T. Bergh**; mede **135 cm de largura por 90 cm de altura**, dividida em quatro partes (superior esquerda e inferior direita em **azul royal**; superior direita e inferior esquerda em **branco**), com o **Emblema D1** (30 × 30 cm) ao centro e o nome do Clube bordado em branco no retângulo azul inferior direito (fonte Arial Black, 8 cm de altura por até 50 cm de largura), em mastro de **200 cm (2 metros)** de altura e 3,5 cm de diâmetro.
 
 --- PAGINA 3 ---
 ## 3. Bolsos Dianteiros, Insígnia de Excelência e Distintivos de Classes

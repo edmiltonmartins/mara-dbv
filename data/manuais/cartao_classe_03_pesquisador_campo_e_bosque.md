@@ -2,6 +2,12 @@
 # Cartão Oficial: Classe de Pesquisador e Pesquisador de Campo e Bosque (12 anos - DSA)
 Fonte Oficial DSA: https://www.adventistas.org/pt/desbravadores/classes/pesquisador-e-pesquisador-de-campo-e-bosque/
 
+**Ficha Oficial da Classe (Manual Administrativo DSA, pág. 106-107 / OMD 007 / OMD 021):**
+- **Classe Regular:** Pesquisador | **Classe Avançada:** Pesquisador de Campo e Bosque
+- **Idade Mínima:** 12 anos
+- **Cor Oficial da Classe (cartão, divisa e bóton):** **Verde**
+- **Livro Oficial da Classe:** *Além da magia* (além do livro do Clube de Leitura do ano)
+
 #### REQUISITOS
 
 **I. GERAIS**
