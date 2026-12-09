@@ -49,3 +49,6 @@ web/android/local.properties
 *.aab
 apk/
 web/ios/
+
+# Claude Code: preferências locais por máquina
+.claude/settings.local.json
