@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Edmilton Cabral Martins Junior
+
+name: PR para main sÃ³ da develop
+
+# A main sÃ³ recebe Pull Request vindo da develop. O job abaixo Ã© exigido pela ruleset "main protegida".
+on:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  origem-develop:
+    name: origem-develop
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verificar branch de origem
+        env:
+          ORIGEM: ${{ github.head_ref }}
+        run: |
+          if [ "$ORIGEM" != "develop" ]; then
+            echo "::error::PRs para main sÃ³ podem vir da develop (origem: $ORIGEM)."
+            exit 1
+          fi
+          echo "Origem develop: OK."
