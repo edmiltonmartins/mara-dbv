@@ -40,7 +40,8 @@ jobs:
           mkdir -p ~/.ssh
           echo "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          # chave pública fixa da VPS: ssh-keyscan aceitaria qualquer servidor que se passasse por ela
+          echo "$SSH_HOST ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHtAiOneagWuG7DH3QPfHAg9w1RIyZNFK/h6r6XxA+Df" >> ~/.ssh/known_hosts
 
           tar -czf /tmp/mara-release.tar.gz \
             --exclude='.git' \
