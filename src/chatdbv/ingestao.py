@@ -150,7 +150,7 @@ def formatar_titulo(caminho: Path) -> str:
     # Preserva siglas oficiais em caixa alta
     palavras = []
     for p in titulo.split():
-        if p.upper() in {"DSA", "OMD", "RUD", "SGC", "MDA", "MAP", "LMA", "LM", "VI", "UCB"}:
+        if p.upper() in {"DSA", "OMD", "RUD", "SGC", "MDA", "MAP", "LMA", "LM", "VI", "UCB", "JA"}:
             palavras.append(p.upper())
         else:
             palavras.append(p.capitalize())
