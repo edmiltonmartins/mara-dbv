@@ -169,6 +169,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="mara_aval_") as tmp:
         url = args.database_url
         srv = None
+        repo = None
         if not url:
             import pgserver
 
@@ -203,6 +204,8 @@ def main() -> int:
                 for f in r["falhas"]:
                     print(f"    falhou: {f}")
         finally:
+            if repo is not None:
+                repo.fechar()
             if srv is not None:
                 srv.cleanup()
     return 0
