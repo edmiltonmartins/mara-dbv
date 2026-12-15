@@ -86,10 +86,20 @@ class PdfRespostaRequest(BaseModel):
     modo_quiz: bool = False
 
 
+class TrechoFeedbackDTO(BaseModel):
+    """Trecho usado na resposta avaliada. Entrada pública: tudo limitado."""
+
+    chunk_id: int | None = Field(default=None, ge=0, le=2**31 - 1)
+    manual: str = Field(max_length=160)
+    pagina: int = Field(ge=0, le=100_000)
+    score: float | None = Field(default=None, ge=-1e6, le=1e6)
+
+
 class FeedbackRequest(BaseModel):
     pergunta: str
     resposta: str
     positivo: bool
+    trechos: list[TrechoFeedbackDTO] | None = Field(default=None, max_length=12)
 
 
 class AdminLoginRequest(BaseModel):

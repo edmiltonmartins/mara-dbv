@@ -691,6 +691,7 @@ export default function MaraAppPage() {
                                     pergunta: msg.pergunta || "",
                                     resposta: msg.content,
                                     positivo: true,
+                                    trechos: msg.trechos,
                                   });
                                   setMensagens((prev) =>
                                     prev.map((m) =>
@@ -720,6 +721,7 @@ export default function MaraAppPage() {
                                     pergunta: msg.pergunta || "",
                                     resposta: msg.content,
                                     positivo: false,
+                                    trechos: msg.trechos,
                                   });
                                   setMensagens((prev) =>
                                     prev.map((m) =>

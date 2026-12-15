@@ -320,3 +320,23 @@ def test_painel_admin_nao_expoe_nem_altera_database_url(repo, monkeypatch) -> No
     assert r_put.status_code == 200
     assert "DATABASE_URL" not in gravado
     assert gravado["NOME_CLUBE"] == "Clube Novo"
+
+
+def test_feedback_grava_trechos_e_valida_entrada(repo) -> None:
+    client = _criar_client_teste(repo)
+    base = {"pergunta": "Onde fica o D1?", "resposta": "Na manga.", "positivo": False}
+    trecho = {"chunk_id": 7, "manual": "Uniformes", "pagina": 12, "score": 0.03, "texto": "ignorado"}
+
+    assert client.post("/api/feedback", json={**base, "trechos": [trecho]}).status_code == 200
+    assert client.post("/api/feedback", json=base).status_code == 200  # sem trechos continua valendo
+
+    # entrada pública: limites de quantidade, tamanho e tipo
+    assert client.post("/api/feedback", json={**base, "trechos": [trecho] * 13}).status_code == 422
+    assert client.post("/api/feedback", json={**base, "trechos": [{**trecho, "manual": "x" * 161}]}).status_code == 422
+    assert client.post("/api/feedback", json={**base, "trechos": [{**trecho, "pagina": "abc"}]}).status_code == 422
+
+    client.post("/api/admin/login", json={"senha": "senha_diretoria_segura"})
+    fbs = client.get("/api/admin/dashboard").json()["feedbacks"]
+    com = next(f for f in fbs if f["trechos"])
+    assert com["trechos"] == [{"chunk_id": 7, "manual": "Uniformes", "pagina": 12, "score": 0.03}]
+    assert any(f["trechos"] == [] for f in fbs)

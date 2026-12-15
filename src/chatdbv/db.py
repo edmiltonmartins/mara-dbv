@@ -47,6 +47,7 @@ class FeedbackInfo:
     resposta: str
     positivo: bool
     criado_em: str
+    trechos: list[dict] | None = None
 
 
 @dataclass(frozen=True)
@@ -149,7 +150,9 @@ class RepositorioRAG(Protocol):
         top_k: int = 6,
         categoria: str | None = None,
     ) -> list[TrechoRecuperado]: ...
-    def registrar_feedback(self, pergunta: str, resposta: str, positivo: bool) -> None: ...
+    def registrar_feedback(
+        self, pergunta: str, resposta: str, positivo: bool, trechos: list[dict] | None = None
+    ) -> None: ...
     def listar_feedbacks(self, limite: int = 50) -> list[FeedbackInfo]: ...
     def remover_feedback(self, feedback_id: int) -> None: ...
     def salvar_conversa(
@@ -376,11 +379,15 @@ class PostgresRepositorio:
             )
             return [Chunk(pagina=int(r[0]), ordem=int(r[1]), texto=r[2]) for r in cur.fetchall()]
 
-    def registrar_feedback(self, pergunta: str, resposta: str, positivo: bool) -> None:
+    def registrar_feedback(
+        self, pergunta: str, resposta: str, positivo: bool, trechos: list[dict] | None = None
+    ) -> None:
+        from psycopg.types.json import Jsonb
+
         with self._conectar() as conn, conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO feedback (pergunta, resposta, positivo) VALUES (%s, %s, %s)",
-                (pergunta, resposta, positivo),
+                "INSERT INTO feedback (pergunta, resposta, positivo, trechos_json) VALUES (%s, %s, %s, %s)",
+                (pergunta, resposta, positivo, Jsonb(trechos) if trechos else None),
             )
             conn.commit()
 
@@ -388,7 +395,7 @@ class PostgresRepositorio:
         with self._conectar() as conn, conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT id, pergunta, resposta, positivo, criado_em::text
+                SELECT id, pergunta, resposta, positivo, criado_em::text, trechos_json
                 FROM feedback
                 ORDER BY id DESC
                 LIMIT %s
@@ -402,6 +409,7 @@ class PostgresRepositorio:
                     resposta=r[2],
                     positivo=bool(r[3]),
                     criado_em=r[4],
+                    trechos=r[5],
                 )
                 for r in cur.fetchall()
             ]

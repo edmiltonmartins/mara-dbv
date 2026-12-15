@@ -800,7 +800,12 @@ def criar_aplicacao(
         payload: FeedbackRequest,
         repo: RepositorioRAG = Depends(obter_repo),
     ):
-        repo.registrar_feedback(payload.pergunta[:600], payload.resposta[:4000], payload.positivo)
+        repo.registrar_feedback(
+            payload.pergunta[:600],
+            payload.resposta[:4000],
+            payload.positivo,
+            [t.model_dump() for t in payload.trechos] if payload.trechos else None,
+        )
         return {"ok": True}
 
     # ==================== PAINEL DA DIRETORIA (ADMIN) ====================
@@ -895,6 +900,7 @@ def criar_aplicacao(
                     "resposta": f.resposta,
                     "positivo": f.positivo,
                     "criado_em": f.criado_em,
+                    "trechos": f.trechos or [],
                 }
                 for f in feedbacks
             ],

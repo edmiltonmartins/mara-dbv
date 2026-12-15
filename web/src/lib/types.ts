@@ -142,5 +142,6 @@ export interface AdminDashboardPayload {
     resposta: string;
     positivo: boolean;
     criado_em: string;
+    trechos: Array<{ chunk_id: number | null; manual: string; pagina: number; score: number | null }>;
   }>;
 }

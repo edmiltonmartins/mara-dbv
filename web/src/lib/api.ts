@@ -410,12 +410,23 @@ export async function enviarFeedback(params: {
   pergunta: string;
   resposta: string;
   positivo: boolean;
+  trechos?: TrechoRecuperado[];
 }): Promise<void> {
+  const { trechos, ...resto } = params;
   await fetch(resolverUrlApi("/api/feedback"), {
     method: "POST",
     credentials: "include",
     headers: cabecalhosPadrao({ "Content-Type": "application/json" }),
-    body: JSON.stringify(params),
+    body: JSON.stringify({
+      ...resto,
+      // só o que identifica o trecho (sem o texto): o servidor limita a 12 itens
+      trechos: (trechos ?? []).slice(0, 12).map((t) => ({
+        chunk_id: t.chunk_id,
+        manual: t.manual_titulo.slice(0, 160),
+        pagina: t.pagina,
+        score: t.score_rrf,
+      })),
+    }),
   });
 }
 

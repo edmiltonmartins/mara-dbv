@@ -592,6 +592,12 @@ export function AdminView({ onConfigAtualizada }: AdminViewProps) {
                       {fb.resposta.slice(0, 240)}
                       {fb.resposta.length > 240 ? "..." : ""}
                     </p>
+                    {fb.trechos.length > 0 && (
+                      <p style={{ margin: "6px 0 0", fontSize: "0.78rem", color: "var(--p-muted)" }}>
+                        Trechos usados:{" "}
+                        {fb.trechos.map((t) => `${t.manual} p. ${t.pagina}`).join(" · ")}
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
