@@ -52,3 +52,4 @@ web/ios/
 
 # Claude Code: preferências locais por máquina
 .claude/settings.local.json
+.claude/worktrees/

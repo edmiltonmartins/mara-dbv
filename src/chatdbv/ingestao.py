@@ -46,7 +46,7 @@ class ResultadoIngestao:
     ignorado_por_cache: bool
 
 
-VERSAO_PIPELINE = "2026.12.1"  # incrementar ao mudar chunking, selo ou extração
+VERSAO_PIPELINE = "2026.12.2"  # incrementar ao mudar chunking, selo ou extração
 
 
 def chave_indexacao(sha_arquivo: str, embedder: Embedder) -> str:
