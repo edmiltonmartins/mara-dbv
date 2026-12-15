@@ -41,7 +41,6 @@ export function AdminView({ onConfigAtualizada }: AdminViewProps) {
   const [modeloChat, setModeloChat] = useState("");
   const [topK, setTopK] = useState(5);
   const [geminiKey, setGeminiKey] = useState("");
-  const [dbUrl, setDbUrl] = useState("");
   const [exibirFontes, setExibirFontes] = useState(true);
   const [chatAtivo, setChatAtivo] = useState(true);
   const [msgManutencao, setMsgManutencao] = useState("");
@@ -64,7 +63,6 @@ export function AdminView({ onConfigAtualizada }: AdminViewProps) {
     setNomeClube(dados.config.nome_clube);
     setModeloChat(dados.config.modelo_chat);
     setTopK(dados.config.top_k);
-    setDbUrl(dados.config.database_url || "");
     setExibirFontes(dados.config.exibir_detalhes_tecnicos);
     setChatAtivo(dados.config.chat_ativo);
     setMsgManutencao(dados.config.mensagem_manutencao);
@@ -116,7 +114,6 @@ export function AdminView({ onConfigAtualizada }: AdminViewProps) {
         modelo_chat: modeloChat,
         top_k: topK,
         gemini_api_key: geminiKey.trim() || undefined,
-        database_url: dbUrl,
         exibir_detalhes_tecnicos: exibirFontes,
         chat_ativo: chatAtivo,
         mensagem_manutencao: msgManutencao,
