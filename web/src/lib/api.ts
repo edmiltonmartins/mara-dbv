@@ -22,6 +22,7 @@ import type {
   ConversaDetalhe,
   ConversaResumo,
   HealthMetadata,
+  ManualIndexado,
   QuizEstruturado,
   TrechoRecuperado,
 } from "./types";
@@ -354,6 +355,16 @@ export async function baixarPdfGuiaBiblioteca(guiaId: string): Promise<void> {
   if (!resp.ok) throw new Error(await extrairErroHttp(resp));
   const blob = await resp.blob();
   await dispararDownloadBlob(blob, `guia_mara_${guiaId}.pdf`);
+}
+
+export async function baixarManualCompleto(manual: ManualIndexado): Promise<void> {
+  const resp = await fetch(resolverUrlApi(`/api/manuais/${manual.id}/download`), {
+    credentials: "include",
+    headers: cabecalhosPadrao(),
+  });
+  if (!resp.ok) throw new Error(await extrairErroHttp(resp));
+  const blob = await resp.blob();
+  await dispararDownloadBlob(blob, `${manual.arquivo.replace(/\.[^.]+$/, "")}.pdf`);
 }
 
 function blobParaBase64(blob: Blob): Promise<string> {
