@@ -54,3 +54,6 @@ web/ios/
 # Claude Code: preferências locais por máquina
 .claude/settings.local.json
 .claude/worktrees/
+
+# Cache de embeddings da avaliação real do RAG (scripts/avaliar_rag.py)
+data/cache_avaliacao/
