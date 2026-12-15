@@ -297,3 +297,26 @@ def test_download_manual_completo_pdf_markdown_e_traversal(repo) -> None:
 
     assert client.get(f"/api/manuais/{ids['../../.env']}/download").status_code == 404
     assert client.get("/api/manuais/99999/download").status_code == 404
+
+
+def test_painel_admin_nao_expoe_nem_altera_database_url(repo, monkeypatch) -> None:
+    import mara_api.main as api_main
+
+    gravado: dict[str, str] = {}
+    monkeypatch.setattr(api_main, "salvar_configuracoes_no_env", gravado.update)
+    cfg = Config(
+        database_url="postgresql://mara:senha-secreta@mara-db:5432/mara",
+        gemini_api_key="AIzaFake",
+        admin_password="senha_diretoria_segura",
+    )
+    client = TestClient(criar_aplicacao(repo_override=repo, motor_override=FakeMotorAPI(), cfg_override=cfg))
+    assert client.post("/api/admin/login", json={"senha": "senha_diretoria_segura"}).status_code == 200
+
+    url_painel = client.get("/api/admin/dashboard").json()["config"]["database_url"]
+    assert "senha-secreta" not in url_painel
+    assert url_painel == "postgresql://mara:***@mara-db:5432/mara"
+
+    r_put = client.put("/api/admin/config", json={"database_url": url_painel, "nome_clube": "Clube Novo"})
+    assert r_put.status_code == 200
+    assert "DATABASE_URL" not in gravado
+    assert gravado["NOME_CLUBE"] == "Clube Novo"

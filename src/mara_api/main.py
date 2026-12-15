@@ -860,7 +860,8 @@ def criar_aplicacao(
                 "modelo_chat": cfg.modelo_chat,
                 "modelos_disponiveis": list(MODELOS_DISPONIVEIS),
                 "top_k": cfg.top_k,
-                "database_url": cfg.database_url,
+                # só leitura e sem senha: a URL do banco é definida no .env do servidor
+                "database_url": re.sub(r"//([^:/@]+):[^@]*@", r"//\1:***@", cfg.database_url),
                 "exibir_detalhes_tecnicos": cfg.exibir_detalhes_tecnicos,
                 "chat_ativo": cfg.chat_ativo,
                 "mensagem_manutencao": cfg.mensagem_manutencao,
@@ -909,8 +910,6 @@ def criar_aplicacao(
             atualizacoes["MODELO_CHAT"] = payload.modelo_chat.strip()
         if payload.top_k is not None:
             atualizacoes["TOP_K"] = str(payload.top_k)
-        if payload.database_url is not None:
-            atualizacoes["DATABASE_URL"] = payload.database_url.strip()
         if payload.exibir_detalhes_tecnicos is not None:
             atualizacoes["EXIBIR_DETALHES_TECNICOS"] = "true" if payload.exibir_detalhes_tecnicos else "false"
         if payload.chat_ativo is not None:
