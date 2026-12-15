@@ -175,9 +175,10 @@ def criar_aplicacao(
     async def lifespan(app_inst: FastAPI):
         cfg_boot = app_inst.state.cfg_override or Config.carregar()
         repo_boot = app_inst.state.repo_override or criar_repositorio(cfg_boot)
-        app_inst.state.repo_singleton = repo_boot
         try:
             repo_boot.inicializar_esquema()
+            # só vira singleton com o esquema aplicado; senão obter_repo tenta de novo
+            app_inst.state.repo_singleton = repo_boot
             pasta_manuais = RAIZ / "data" / "manuais"
             if (
                 cfg_boot.gemini_api_key
@@ -249,7 +250,12 @@ def criar_aplicacao(
             return app.state.repo_override
         if getattr(app.state, "repo_singleton", None) is None:
             r = criar_repositorio(cfg)
-            r.inicializar_esquema()
+            try:
+                r.inicializar_esquema()
+            except Exception:
+                if hasattr(r, "fechar"):
+                    r.fechar()
+                raise
             app.state.repo_singleton = r
         return app.state.repo_singleton
 
@@ -919,8 +925,6 @@ def criar_aplicacao(
 
         if atualizacoes:
             salvar_configuracoes_no_env(atualizacoes)
-            if app.state.repo_override is None:
-                app.state.repo_singleton = None
         return {"ok": True}
 
     @app.put("/api/admin/password")

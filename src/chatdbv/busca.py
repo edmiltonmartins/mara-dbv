@@ -346,8 +346,9 @@ def buscar(
         # Penaliza páginas de Sumário (pontilhados longos .......) para priorizar o conteúdo real
         if "........" in linha.texto:
             rrf *= 0.25
-        # Impulso explícito quando o usuário cita número de página ("página 127")
-        if paginas_pedidas:
+        # Impulso explícito quando o usuário cita número de página ("página 127"), só para trechos
+        # que já casam com a pergunta: senão "página 3" puxaria qualquer pág. 3 e furaria o filtro.
+        if paginas_pedidas and i in rank_lex:
             if linha.pagina in paginas_pedidas:
                 rrf += 0.12
             elif any(abs(linha.pagina - p) == 1 for p in paginas_pedidas):
@@ -396,7 +397,7 @@ def _juntar_vizinhos(
             if (
                 viz
                 and (man_id, ord_atual - 1) not in consumidas
-                and abs(viz[0] - trecho.pagina) <= 1
+                and viz[0] == trecho.pagina  # outra página levaria a citação errada
                 and "........" not in viz[1]
             ):
                 consumidas.add((man_id, ord_atual - 1))
@@ -409,7 +410,7 @@ def _juntar_vizinhos(
             if (
                 viz
                 and (man_id, ord_atual + 1) not in consumidas
-                and abs(viz[0] - trecho.pagina) <= 1
+                and viz[0] == trecho.pagina  # outra página levaria a citação errada
                 and "........" not in viz[1]
             ):
                 consumidas.add((man_id, ord_atual + 1))

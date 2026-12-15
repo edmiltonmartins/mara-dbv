@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import psycopg
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
@@ -109,7 +110,10 @@ def _copiar_conversas(lite, cur, rel) -> None:
         cur.execute(
             "INSERT INTO conversas (id, device_id, titulo, modo, categoria, last_interaction_id, "
             "mensagens_json, atualizado_em) VALUES (%s, %s, %s, %s, %s, %s, %s, %s::timestamptz) "
-            "ON CONFLICT (id) DO NOTHING",
+            "ON CONFLICT (id) DO UPDATE SET titulo = EXCLUDED.titulo, modo = EXCLUDED.modo, "
+            "categoria = EXCLUDED.categoria, last_interaction_id = EXCLUDED.last_interaction_id, "
+            "mensagens_json = EXCLUDED.mensagens_json, atualizado_em = EXCLUDED.atualizado_em "
+            "WHERE EXCLUDED.atualizado_em > conversas.atualizado_em",
             (c["id"], c["device_id"], c["titulo"], c["modo"], c["categoria"],
              c["last_interaction_id"], c["mensagens_json"], f"{c['atualizado_em']}+00"),
         )
@@ -156,7 +160,7 @@ def main() -> int:
         return 1
     try:
         rel = migrar(args.origem, url, dry_run=args.dry_run)
-    except (FileNotFoundError, RuntimeError) as exc:
+    except (FileNotFoundError, RuntimeError, ValueError, sqlite3.Error, psycopg.Error) as exc:
         print(f"ERRO: {exc}", file=sys.stderr)
         return 1
 

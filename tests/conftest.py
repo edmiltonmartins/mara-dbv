@@ -44,13 +44,17 @@ def database_url_teste(tmp_path_factory: pytest.TempPathFactory):
 
 @pytest.fixture(scope="session")
 def _esquema_pronto(database_url_teste: str) -> str:
-    PostgresRepositorio(database_url_teste).inicializar_esquema()
+    r = PostgresRepositorio(database_url_teste)
+    r.inicializar_esquema()
+    r.fechar()
     return database_url_teste
 
 
 @pytest.fixture
-def repo(_esquema_pronto: str) -> PostgresRepositorio:
+def repo(_esquema_pronto: str):
     """Repositório PG com tabelas vazias a cada teste (isolamento por TRUNCATE)."""
     with psycopg.connect(_esquema_pronto, autocommit=True) as conn:
         conn.execute(f"TRUNCATE {TABELAS} RESTART IDENTITY CASCADE")
-    return PostgresRepositorio(_esquema_pronto)
+    r = PostgresRepositorio(_esquema_pronto)
+    yield r
+    r.fechar()

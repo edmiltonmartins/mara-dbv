@@ -113,3 +113,26 @@ def test_criar_repositorio_exige_database_url() -> None:
     for url in ("", "sqlite:///x.db", "mysql://x"):
         with pytest.raises(RuntimeError, match="DATABASE_URL"):
             criar_repositorio(Config(database_url=url, gemini_api_key="x"))
+
+
+def _linhas_regressao() -> list[LinhaChunk]:
+    v = np.ones(768, dtype=np.float32)
+    return [
+        LinhaChunk(1, "M1", "m1.md", "GERAL", 5, "[M1]\nfim do texto cinco sobre nos e cordas " * 3, v, 1, 0),
+        LinhaChunk(2, "M1", "m1.md", "GERAL", 6, "[M1]\nA cor da classe de amigo e azul oficial.", v, 1, 1),
+        LinhaChunk(3, "M2", "m2.md", "GERAL", 3, "[M2]\nreceita de bolo de chocolate", v, 2, 0),
+        LinhaChunk(4, "M3", "m3.md", "GERAL", 3, "[M3]\nregras de futebol de salao", v, 3, 0),
+    ]
+
+
+def test_juncao_de_vizinhos_nao_mistura_paginas() -> None:
+    # O trecho cita a pág. 6; costurar texto da pág. 5 faria a Mara citar a página errada.
+    r = buscar(IndiceBusca.construir(_linhas_regressao()), None, "qual a cor da classe de amigo", top_k=4)
+    assert r and r[0].pagina == 6
+    assert "texto cinco" not in r[0].texto
+
+
+def test_pagina_citada_nao_fura_filtro_de_relevancia() -> None:
+    indice = IndiceBusca.construir(_linhas_regressao())
+    assert buscar(indice, None, "quanto custa o ingresso do cinema", top_k=4) == []
+    assert buscar(indice, None, "quanto custa o ingresso do cinema pagina 3", top_k=4) == []

@@ -51,7 +51,15 @@ Acrescente o serviço (reaproveita a âncora `x-endurecido`; roda sem root como 
       - ../mara-dbv/.env.postgres        # POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB
     volumes:
       - mara_pgdata:/var/lib/postgresql/data
-    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=20"]
+      - /etc/passwd:/etc/passwd:ro       # o uid 1001 não existe na imagem; sem isso o initdb aborta
+    # ajustado para ~1 GB de RAM: ~150 MB de pico com o pool do app (max_size=6)
+    command: ["postgres",
+      "-c", "shared_buffers=48MB", "-c", "effective_cache_size=128MB",
+      "-c", "work_mem=4MB", "-c", "maintenance_work_mem=32MB",
+      "-c", "max_connections=15", "-c", "wal_buffers=1MB",
+      "-c", "min_wal_size=32MB", "-c", "max_wal_size=128MB", "-c", "checkpoint_timeout=15min",
+      "-c", "jit=off", "-c", "max_parallel_workers_per_gather=0",
+      "-c", "autovacuum_max_workers=2", "-c", "log_min_duration_statement=1000"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -69,9 +77,9 @@ volumes:
   mara_pgdata:
 ```
 
-Com `mem_limit` do `mara-app` em 512m mais 256m do banco, confira a RAM livre da VPS (`free -m`); se faltar, reduza `shared_buffers` ou o limite do app.
+A soma dos `mem_limit` do compose já passa da RAM da VPS (~954 MB). Antes de subir, confira `free -m` e `docker stats`; o `mem_limit` do `mara-app` provavelmente pode cair (o acervo em memória tem poucos MB). Não use `fsync=off` nem `synchronous_commit=off`: perderia conversas numa queda.
 
-Rodar a imagem oficial do PostgreSQL com `user: 1001:1001` é suportado (o diretório de dados precisa pertencer a esse uid), mas **teste primeiro** num ambiente descartável: se o `initdb` reclamar de permissão, o fallback é rodar sem a linha `user:` mantendo `cap_drop: [ALL]` + `cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]`.
+A imagem oficial roda com `user: 1001:1001` desde que o diretório de dados pertença a esse uid e o `/etc/passwd` do host esteja montado (acima). **Teste primeiro** num ambiente descartável: `docker run --rm --user 1001:1001 -v /etc/passwd:/etc/passwd:ro -v /tmp/pgteste:/var/lib/postgresql/data -e POSTGRES_PASSWORD=x pgvector/pgvector:pg17` (com `/tmp/pgteste` criado e dado ao 1001).
 
 ### Volume (nasce de root)
 
@@ -90,17 +98,25 @@ POSTGRES_PASSWORD=<senha forte, ex.: saída de openssl rand -hex 24>
 POSTGRES_DB=mara
 ```
 
-Acrescente ao `/home/ubuntu/projetos-infinito/mara-dbv/.env` (mesma senha; o host é o nome do serviço):
+`mara` é o superusuário do cluster: o app **não** deve usá-lo. Depois que o banco subir (passo 1 da seção 4), crie uma role comum, dona do esquema, com outra senha:
+
+```bash
+docker exec -it infinito-mara-db psql -U mara -d mara -c "CREATE EXTENSION IF NOT EXISTS vector;" \
+  -c "CREATE ROLE mara_app LOGIN PASSWORD '<senha do app>' NOSUPERUSER NOCREATEDB NOCREATEROLE;" \
+  -c "GRANT CREATE, USAGE ON SCHEMA public TO mara_app;"
+```
+
+Com a extensão já criada, o app aplica o esquema (`sql/*.sql`) como `mara_app` e fica dono das tabelas. Acrescente ao `/home/ubuntu/projetos-infinito/mara-dbv/.env` (o host é o nome do serviço):
 
 ```
-DATABASE_URL=postgresql://mara:<mesma senha>@mara-db:5432/mara
+DATABASE_URL=postgresql://mara_app:<senha do app>@mara-db:5432/mara
 ```
 
 Senha com caracteres especiais precisa de URL-encode; por isso prefira `openssl rand -hex`.
 
 ## 4. Ordem dos comandos (VPS)
 
-O app antigo continua no ar até o passo 4.
+Os passos 1 a 3 podem rodar com o app antigo no ar (a simulação e uma primeira cópia). A **cópia final** precisa ser feita com o app antigo parado, senão conversas gravadas no SQLite nesse intervalo ficam de fora. Rodar o script de novo atualiza conversas que mudaram desde a cópia anterior.
 
 ```bash
 cd /home/ubuntu/projetos-infinito
@@ -121,6 +137,12 @@ docker compose -f deploy/docker-compose.yml run --rm --no-deps \
   -v $PWD/mara-dbv/scripts:/app/scripts:ro mara-app \
   python scripts/migrar_sqlite_para_postgres.py
 
+# 3b. janela de manutenção: para o app antigo e faz a cópia final
+docker compose -f deploy/docker-compose.yml stop mara-app
+docker compose -f deploy/docker-compose.yml run --rm --no-deps \
+  -v $PWD/mara-dbv/scripts:/app/scripts:ro mara-app \
+  python scripts/migrar_sqlite_para_postgres.py
+
 # 4. publica o app novo (o merge do PR develop -> main no mara-dbv dispara o deploy;
 #    manualmente, e só com confirmação):
 docker compose -f deploy/docker-compose.yml up -d --build mara-app
@@ -134,6 +156,7 @@ docker compose -f deploy/docker-compose.yml up -d --build mara-app
 - Painel da Diretoria: motor "PostgreSQL + pgvector (busca híbrida em Python)"; contagens de manuais e trechos iguais às do SQLite.
 - Pergunte algo no chat e confira a citação de documento e página; abra uma conversa antiga do histórico.
 - Contagem direta: `docker exec infinito-mara-db psql -U mara -d mara -c "select count(*) from chunks"`.
+- Dimensão dos vetores: `... -c "select count(*) from chunks where vector_dims(embedding) <> 768"` deve dar 0.
 - Acompanhe a reindexação em segundo plano nos logs (pode levar alguns minutos).
 
 ## 6. Rollback
@@ -148,7 +171,10 @@ O SQLite original não é alterado (a migração o abre em modo somente leitura)
 ## Backup recorrente (recomendado)
 
 ```bash
-docker exec infinito-mara-db pg_dump -U mara -Fc mara > /home/ubuntu/backups/mara-$(date +%Y%m%d).dump
+set -o pipefail; umask 077
+f=/home/ubuntu/backups/mara-$(date +%Y%m%d).dump
+docker exec infinito-mara-db pg_dump -U mara -Fc mara > "$f" || rm -f "$f"
+find /home/ubuntu/backups -name 'mara-*.dump' -mtime +14 -delete
 ```
 
-Agende no `cron` do `ubuntu`. Os embeddings se recriam por reindexação, mas conversas e feedback não.
+Agende no `cron` do `ubuntu` e, de tempos em tempos, teste um `pg_restore` num banco descartável e copie um dump para fora da VPS. Os embeddings se recriam por reindexação, mas conversas e feedback não.

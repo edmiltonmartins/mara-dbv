@@ -189,29 +189,38 @@ class PostgresRepositorio:
         import psycopg
         from pgvector.psycopg import register_vector
 
+        from psycopg_pool import ConnectionPool
+
         self._psycopg = psycopg
         self._register_vector = register_vector
         self.database_url = database_url
         self._lock = threading.Lock()
+        self._recarga = threading.Lock()
         self._indice: IndiceBusca | None = None
         self._assinatura: tuple[int, int] | None = None
+        # Pool pequeno: cada conexão é um processo do PostgreSQL (VPS de ~1 GB, max_connections=15).
+        self._pool = ConnectionPool(
+            database_url, min_size=0, max_size=6, timeout=10,
+            configure=self._configurar_conexao, open=True,
+        )
+
+    def _configurar_conexao(self, conn) -> None:
+        try:
+            self._register_vector(conn)
+        except self._psycopg.ProgrammingError:
+            # extensão ainda não criada (primeira conexão num banco novo)
+            conn.rollback()
+            conn.execute("CREATE EXTENSION IF NOT EXISTS vector;")
+            conn.commit()
+            self._register_vector(conn)
+        conn.commit()  # o pool exige a conexão ociosa ao fim da configuração
 
     def _conectar(self):
-        conn = self._psycopg.connect(self.database_url, autocommit=False)
-        try:
-            try:
-                self._register_vector(conn)
-            except self._psycopg.ProgrammingError:
-                # extensão ainda não criada (primeira conexão num banco novo)
-                conn.rollback()
-                with conn.cursor() as cur:
-                    cur.execute("CREATE EXTENSION IF NOT EXISTS vector;")
-                conn.commit()
-                self._register_vector(conn)
-        except Exception:
-            conn.close()
-            raise
-        return conn
+        """Empresta uma conexão do pool; ao sair do `with`, commit (ou rollback em erro) e devolve."""
+        return self._pool.connection()
+
+    def fechar(self) -> None:
+        self._pool.close()
 
     def inicializar_esquema(self) -> None:
         # Os .sql são idempotentes (IF NOT EXISTS); aplicados em ordem numérica.
@@ -220,6 +229,8 @@ class PostgresRepositorio:
         ]
         with self._conectar() as conn:
             with conn.cursor() as cur:
+                # serializa o DDL entre processos (app subindo junto com o script de migração)
+                cur.execute("SELECT pg_advisory_xact_lock(727001)")
                 for ddl in ddls:
                     cur.execute(ddl)
             conn.commit()
@@ -229,9 +240,17 @@ class PostgresRepositorio:
         with self._conectar() as conn, conn.cursor() as cur:
             cur.execute("SELECT count(*), COALESCE(max(id), 0) FROM chunks")
             assinatura = tuple(int(x) for x in cur.fetchone())
+        with self._lock:
+            if self._indice is not None and self._assinatura == assinatura:
+                return self._indice
+        with self._recarga:  # single-flight: só uma thread reconstrói; as outras reaproveitam
             with self._lock:
                 if self._indice is not None and self._assinatura == assinatura:
                     return self._indice
+            return self._reconstruir_indice()
+
+    def _reconstruir_indice(self) -> IndiceBusca:
+        with self._conectar() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT c.id, m.titulo, m.arquivo, c.categoria, c.pagina, c.texto,
@@ -284,7 +303,6 @@ class PostgresRepositorio:
         chunks: list[Chunk],
         vetores: list[np.ndarray],
     ) -> int:
-        self._invalidar_cache()
         with self._conectar() as conn:
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM manuais WHERE arquivo = %s", (arquivo,))
@@ -310,7 +328,8 @@ class PostgresRepositorio:
                     registros,
                 )
             conn.commit()
-            return manual_id
+        self._invalidar_cache()  # depois do commit, para nenhuma recarga ler o estado antigo
+        return manual_id
 
     def listar_manuais(self) -> list[ManualInfo]:
         with self._conectar() as conn, conn.cursor() as cur:
@@ -338,10 +357,10 @@ class PostgresRepositorio:
             ]
 
     def remover_manual(self, manual_id: int) -> None:
-        self._invalidar_cache()
         with self._conectar() as conn, conn.cursor() as cur:
             cur.execute("DELETE FROM manuais WHERE id = %s", (manual_id,))
             conn.commit()
+        self._invalidar_cache()
 
     def listar_chunks_manual(self, manual_id: int, limite: int = 30) -> list[Chunk]:
         with self._conectar() as conn, conn.cursor() as cur:
