@@ -32,6 +32,8 @@ from chatdbv.ingestao import ingerir_arquivo
 class HashingOfflineEmbedder:
     """Usa o vetorizador local 768d real da Mara sem depender de rede ou chave de API."""
 
+    identidade = "teste@768"
+
     def documentos(self, textos: list[str]) -> list[np.ndarray]:
         return [_vetor_hashing_local(t, 768) for t in textos]
 

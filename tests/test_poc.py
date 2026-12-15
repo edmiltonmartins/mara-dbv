@@ -23,6 +23,8 @@ from chatdbv.rag import montar_prompt_usuario
 class FakeEmbedder:
     """Embedder determinístico para testes offline da busca híbrida."""
 
+    identidade = "teste@768"
+
     def _vetor_para_texto(self, texto: str) -> np.ndarray:
         t = texto.lower()
         v = np.zeros(768, dtype=np.float32)
