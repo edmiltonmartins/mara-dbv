@@ -282,6 +282,30 @@ CATALOGO_BIBLIOTECA: list[ItemBiblioteca] = [
         tema_simulado="Requisitos dos cartões de Líder, Líder Master, Líder Master Avançado e regras das OMDs 002, 006, 013 e 014",
     ),
     ItemBiblioteca(
+        id="lideranca_lider_ja_x_desbravadores",
+        titulo="Líder JA × Liderança de Desbravadores (Estudo Comparativo)",
+        subtitulo="O que um Líder Máster Avançado já cumpre do cartão do Líder JA (MJ/DSA 2025) e o que ainda falta.",
+        categoria="CLASSES",
+        logo_relativo="L1/globo-lider-desbravador.jpg",
+        badge="Líder JA 2025",
+        resumo_markdown="""
+> Levantamento local de apoio, não é norma oficial. O aproveitamento de requisitos depende do Departamento de Ministério Jovem da Associação/Missão.
+
+| Nível de Desbravador (acumulado) | Atendidos | Parciais | Não atendidos |
+| :--- | :---: | :---: | :---: |
+| **Líder** | 3 | 8 | 20 |
+| **Líder + Líder Máster** | 4 | 10 | 17 |
+| **Líder + LM + Líder Máster Avançado** | 5 | 11 | 15 |
+
+- **Já atendidos por um LMA:** batismo, idade, campanha evangelística (Missão Calebe/Semana Santa/Colheita), estudos bíblicos e Semana Jovem.
+- **Parciais:** cinco projetos missionários, PG por 1 ano, curso de liderança do MJ/PDL JA, história da Igreja, palestra sobre as 28 crenças, diário devocional de 40 dias e palestras de liderança.
+- **Sem equivalente (próprios do MJ):** livros Salvação e Serviço, Maranata e Caminho a Cristo, Maranata Adoração e Maranata Faith, Lição da Escola Sabatina, Sábado Total, clube de líderes e equipe JA local.
+- **Prazo:** o cartão do Líder JA exige no mínimo 1 ano e no máximo 3 anos, com portfólio próprio.
+""",
+        pergunta_consulta="Segundo o estudo comparativo entre o cartão do Líder JA e as classes de liderança de Desbravadores, quais requisitos do Líder JA um Líder Máster Avançado já cumpre e quais ainda precisa cumprir?",
+        tema_simulado="Requisitos do cartão do Líder JA (Ministério Jovem DSA 2025) e comparação com Líder, Líder Máster e Líder Máster Avançado de Desbravadores",
+    ),
+    ItemBiblioteca(
         id="campori_dsa_2027_guia",
         titulo="VI Campori Sul-Americano DSA 2027 — Orientações e Boletins",
         subtitulo="Regras gerais de inscrição, requisitos prévios do clube, pontuação e boletins oficiais 2026.",
