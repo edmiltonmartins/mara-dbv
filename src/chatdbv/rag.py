@@ -400,6 +400,7 @@ class MotorRAG:
         historico_recente: list[dict] | None = None,
     ) -> list[TrechoRecuperado]:
         consulta_efetiva = construir_consulta_contextual(pergunta, historico_recente)
+        # None = embedding indisponível: o repositório faz só busca lexical.
         vetor = self.embedder.consulta(consulta_efetiva)
         return self.repo.buscar_hibrido(
             vetor_consulta=vetor,

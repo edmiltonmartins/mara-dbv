@@ -46,6 +46,14 @@ class ResultadoIngestao:
     ignorado_por_cache: bool
 
 
+VERSAO_PIPELINE = "2026.12.1"  # incrementar ao mudar chunking, selo ou extração
+
+
+def chave_indexacao(sha_arquivo: str, embedder: Embedder) -> str:
+    """Valor gravado/comparado como "sha256": muda se o arquivo, o pipeline ou o modelo mudarem."""
+    return f"{sha_arquivo}|{VERSAO_PIPELINE}|{embedder.identidade}"
+
+
 def calcular_sha256(caminho: Path) -> str:
     h = hashlib.sha256()
     with caminho.open("rb") as f:
@@ -165,7 +173,7 @@ def ingerir_arquivo(
     titulo: str | None = None,
     forcar: bool = False,
 ) -> ResultadoIngestao:
-    sha = calcular_sha256(caminho)
+    sha = chave_indexacao(calcular_sha256(caminho), embedder)
     nome_relativo = caminho.name
     cat = categoria if categoria in CATEGORIAS_VALIDAS else inferir_categoria(nome_relativo)
     tit = titulo or formatar_titulo(caminho)

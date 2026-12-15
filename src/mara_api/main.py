@@ -35,6 +35,7 @@ from chatdbv.ingestao import (
     CATEGORIAS_VALIDAS,
     ROTULOS_CATEGORIAS,
     calcular_sha256,
+    chave_indexacao,
     ingerir_arquivo,
     ingerir_pasta,
 )
@@ -188,15 +189,17 @@ def criar_aplicacao(
                     for p in pasta_manuais.iterdir()
                     if p.is_file() and p.suffix.lower() in (".pdf", ".md", ".txt")
                 ]
+                emb_boot = Embedder(cfg_boot)
                 precisa_sincronizar = any(
-                    not repo_boot.manual_ja_indexado(p.name, calcular_sha256(p))
+                    not repo_boot.manual_ja_indexado(
+                        p.name, chave_indexacao(calcular_sha256(p), emb_boot)
+                    )
                     for p in arquivos_disco
                 )
                 if precisa_sincronizar:
                     def _sincronizar_acervo_bg() -> None:
                         try:
-                            emb = Embedder(cfg_boot)
-                            ingerir_pasta(pasta_manuais, repo_boot, emb)
+                            ingerir_pasta(pasta_manuais, repo_boot, emb_boot)
                         except Exception as exc:
                             logging.getLogger("mara_api").warning(
                                 "Falha na sincronização incremental em background: %s", exc
