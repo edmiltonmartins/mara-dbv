@@ -83,6 +83,9 @@ CASOS_GOLDEN_BENCHMARK: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("qual a idade mínima para ser diretor de clube e conselheiro segundo a OMD 011?", ("18 anos", "16 anos")),
     ("o clube de desbravadores pode participar de desfile cívico no sábado?", ("sábado", "desfiles cívicos")),
     ("como funciona o uniforme especial de casamento para líderes na OMD 009?", ("blazer branco", "gravata preta")),
+    # 36-37: níveis de liderança (cartão Líder / Líder máster)
+    ("qual livro o candidato a líder máster deve ler?", ("ciência do bom viver",)),
+    ("quantos anos completos o candidato a líder máster precisa ter para iniciar a classe?", ("18 anos completos para iniciar",)),
 )
 
 

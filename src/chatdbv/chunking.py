@@ -22,8 +22,14 @@ except Exception:  # pragma: no cover
     except Exception:
         _fitz = None
 
-TAMANHO_ALVO = 1100      # caracteres por chunk (~220-280 tokens em PT-BR)
+TAMANHO_ALVO = 1150      # caracteres por chunk, trilha de cabeçalhos incluída (~230-290 tokens em PT-BR)
 SOBREPOSICAO = 150       # caracteres repetidos entre chunks consecutivos da mesma página
+TRILHA_MAX = 160         # limite da trilha de cabeçalhos prefixada a cada chunk (conta no TAMANHO_ALVO)
+
+_RE_CABECALHO_MD = re.compile(r"^(#{1,6})\s+(.+?)\s*#*$")
+_RE_SECAO_ROMANA = re.compile(r"^[IVXL]{1,5}\.\s+\S")
+_RE_SUFIXO_SECAO = re.compile(r"\s*\(Se[çc][ãa]o\s+\d+\)\s*$", re.IGNORECASE)
+_NIVEL_ROMANO = 7        # subseção "I. TÍTULO EM CAIXA ALTA": abaixo de qualquer '#'
 
 
 @dataclass(frozen=True)
@@ -73,7 +79,9 @@ def limpar_texto_estruturado_pdf(texto: str) -> str:
         if re.fullmatch(r"(?:p[áa]g(?:ina)?\.?\s*)?\d{1,4}", ln, flags=re.IGNORECASE):
             continue
 
-        eh_lista_ou_tabela = bool(padrao_item_lista.match(ln)) or ln.isupper()
+        eh_lista_ou_tabela = (
+            bool(padrao_item_lista.match(ln)) or ln.isupper() or bool(_RE_CABECALHO_MD.match(ln))
+        )
         if eh_lista_ou_tabela:
             if acumulador:
                 blocos.append(acumulador)
@@ -155,10 +163,83 @@ def _quebrar_paragrafo_longo(paragrafo: str, tamanho: int) -> list[str]:
             partes.append(atual)
             atual = s
         else:
-            atual = f"{atual} {s}".strip() if atual else u if False else f"{atual} {s}".strip()
+            atual = f"{atual} {s}".strip()
     if atual:
         partes.append(atual)
     return partes
+
+
+Trilha = tuple[tuple[int, str], ...]  # (nível, texto) do mais geral ao mais específico
+
+
+def _cabecalho(par: str) -> tuple[int, str] | None:
+    """Reconhece '# Título' (nível 1-6) ou 'I. TÍTULO EM CAIXA ALTA' (subseção)."""
+    m = _RE_CABECALHO_MD.match(par)
+    if m:
+        return len(m.group(1)), _RE_SUFIXO_SECAO.sub("", m.group(2)).strip()
+    if "\n" not in par and par.isupper() and _RE_SECAO_ROMANA.match(par):
+        return _NIVEL_ROMANO, par
+    return None
+
+
+def _atualizar_trilha(trilha: Trilha, par: str) -> Trilha:
+    cab = _cabecalho(par)
+    if cab is None or not cab[1]:
+        return trilha
+    nivel, texto = cab
+    # Cabeçalho repetido a cada página (ex.: "## Título (Seção 4)") não fecha seções.
+    if any(t == texto for _, t in trilha):
+        return trilha
+    return tuple(x for x in trilha if x[0] < nivel) + ((nivel, texto),)
+
+
+def _prefixo(trilha: Trilha) -> str:
+    """'A > B > C' limitado a TRILHA_MAX: descarta os pais mais distantes primeiro."""
+    # nível 1 é o título do manual, que o selo `[Título]` da ingestão já traz
+    nomes = [t for n, t in trilha if n > 1]
+    while len(nomes) > 1 and len(" > ".join(nomes)) > TRILHA_MAX:
+        nomes.pop(0)
+    return " > ".join(nomes)[:TRILHA_MAX]
+
+
+def _dividir_pagina_trilha(
+    pagina: Pagina, ordem_inicial: int, tamanho: int, sobreposicao: int, trilha: Trilha
+) -> tuple[list[Chunk], Trilha]:
+    # (texto, trilha vigente no ponto da unidade)
+    unidades: list[tuple[str, Trilha]] = []
+    for par in (p.strip() for p in pagina.texto.split("\n\n")):
+        if not par:
+            continue
+        # trilha de ENTRADA: o próprio cabeçalho já vai no corpo, sem duplicar no prefixo
+        partes = _quebrar_paragrafo_longo(par, tamanho) if len(par) > tamanho else [par]
+        unidades.extend((x, trilha) for x in partes)
+        trilha = _atualizar_trilha(trilha, par)
+    if not unidades:
+        return [], trilha
+
+    reserva = max(len(_prefixo(t)) + 1 if t else 0 for _, t in unidades)
+    corpo = max(tamanho - reserva, 1)
+    blocos: list[tuple[str, Trilha]] = []
+    atual, tr_atual = "", ()
+    for u, tr in unidades:
+        if atual and len(atual) + 2 + len(u) > corpo:
+            blocos.append((atual, tr_atual))
+            cauda = atual[-sobreposicao:] if sobreposicao else ""
+            if cauda and " " in cauda:
+                cauda = cauda.split(" ", 1)[1]
+            atual, tr_atual = (f"{cauda} {u}".strip() if cauda else u), tr
+        elif atual:
+            atual = f"{atual}\n\n{u}".strip()
+        else:
+            atual, tr_atual = u, tr
+    if atual:
+        blocos.append((atual, tr_atual))
+
+    chunks = []
+    for i, (b, tr) in enumerate(blocos):
+        pre = _prefixo(tr)
+        chunks.append(Chunk(pagina.numero, ordem_inicial + i, f"{pre}\n{b}" if pre else b))
+    return chunks, trilha
 
 
 def dividir_pagina(
@@ -167,34 +248,14 @@ def dividir_pagina(
     tamanho: int = TAMANHO_ALVO,
     sobreposicao: int = SOBREPOSICAO,
 ) -> list[Chunk]:
-    if not pagina.texto:
-        return []
-
-    unidades: list[str] = []
-    for par in (p.strip() for p in pagina.texto.split("\n\n")):
-        if not par:
-            continue
-        unidades.extend(_quebrar_paragrafo_longo(par, tamanho) if len(par) > tamanho else [par])
-
-    blocos: list[str] = []
-    atual = ""
-    for u in unidades:
-        if atual and len(atual) + 2 + len(u) > tamanho:
-            blocos.append(atual)
-            cauda = atual[-sobreposicao:] if sobreposicao else ""
-            if cauda and " " in cauda:
-                cauda = cauda.split(" ", 1)[1]
-            atual = f"{cauda} {u}".strip() if cauda else u
-        else:
-            atual = f"{atual}\n\n{u}".strip() if atual else u
-    if atual:
-        blocos.append(atual)
-
-    return [Chunk(pagina.numero, ordem_inicial + i, b) for i, b in enumerate(blocos)]
+    return _dividir_pagina_trilha(pagina, ordem_inicial, tamanho, sobreposicao, ())[0]
 
 
 def dividir_documento(paginas: list[Pagina]) -> list[Chunk]:
+    """A trilha de cabeçalhos persiste entre páginas; cada chunk continua em uma só página."""
     chunks: list[Chunk] = []
+    trilha: Trilha = ()
     for pagina in paginas:
-        chunks.extend(dividir_pagina(pagina, ordem_inicial=len(chunks)))
+        novos, trilha = _dividir_pagina_trilha(pagina, len(chunks), TAMANHO_ALVO, SOBREPOSICAO, trilha)
+        chunks.extend(novos)
     return chunks
