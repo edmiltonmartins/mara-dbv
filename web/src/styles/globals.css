@@ -32,6 +32,8 @@
   /* Hairlines de 1px em tinta diluída */
   --hairline: rgba(1, 4, 64, 0.10);
   --hairline-strong: rgba(1, 4, 64, 0.18);
+  /* Borda de campos de formulário: >= 3:1 contra --p-bg e --p-surface (WCAG 1.4.11) */
+  --field-border: #7d88a6;
 
   /* Sombras discretas de papelaria técnica */
   --shadow-card: 0 1px 2px rgba(1, 4, 64, 0.04);
@@ -229,6 +231,14 @@ button {
   transform: scale(0.96);
 }
 
+.icon-btn[aria-disabled="true"] {
+  cursor: default;
+}
+
+.icon-btn[aria-disabled="true"][aria-pressed="false"] {
+  opacity: 0.45;
+}
+
 /* ==========================================================================
    Shell Principal: Rail Lateral (68px <-> 272px) + Palco Central
    ========================================================================== */
@@ -423,8 +433,8 @@ button {
 
 .history-delete-btn {
   opacity: 0;
-  min-inline-size: 34px;
-  min-block-size: 34px;
+  min-inline-size: var(--target-size);
+  min-block-size: var(--target-size);
   margin-inline-end: 4px;
   border: 0;
   border-radius: 6px;
@@ -1032,13 +1042,13 @@ button {
     transform 90ms ease-out;
 }
 
-.quiz-option-btn:hover:not(:disabled) {
+.quiz-option-btn:hover:not([aria-disabled="true"]) {
   border-color: var(--p-action);
   background: var(--p-cyan-soft);
   color: var(--p-ink);
 }
 
-.quiz-option-btn:active:not(:disabled) {
+.quiz-option-btn:active:not([aria-disabled="true"]) {
   transform: scale(0.992);
 }
 
@@ -1082,6 +1092,29 @@ button {
   color: #ffffff;
 }
 
+.quiz-option-btn[aria-disabled="true"] {
+  cursor: default;
+}
+
+.quiz-option-mark {
+  margin-inline-start: auto;
+  padding-inline-start: 8px;
+  font-weight: 700;
+}
+
+.quiz-option-btn.is-correct .quiz-option-mark {
+  color: var(--p-ok);
+}
+
+.quiz-option-btn.is-wrong .quiz-option-mark {
+  color: var(--p-danger);
+}
+
+/* A região viva existe sempre; vazia, anula o gap do bloco */
+.quiz-explanation-slot:empty {
+  margin-block-start: -12px;
+}
+
 .quiz-explanation {
   padding: 10px 14px;
   border-radius: var(--r-sm);
@@ -1123,7 +1156,7 @@ button {
   gap: 6px;
   padding: 10px 12px 8px;
   border-radius: 20px;
-  border: 1px solid var(--hairline-strong);
+  border: 1px solid var(--field-border);
   background: var(--p-bg);
   box-shadow: 0 4px 18px -4px rgba(1, 4, 64, 0.08);
   transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -1156,12 +1189,20 @@ button {
   font-weight: 500;
 }
 
+.scope-chip {
+  padding-block: 0;
+  padding-inline-end: 0;
+}
+
 .scope-chip button {
+  min-inline-size: var(--target-size);
+  min-block-size: var(--target-size);
   border: 0;
+  border-radius: var(--r-pill);
   background: transparent;
   color: inherit;
-  padding: 0 2px;
-  font-size: 0.85rem;
+  padding: 0;
+  font-size: 1rem;
   line-height: 1;
 }
 
@@ -1176,7 +1217,8 @@ button {
   background: transparent;
   color: var(--p-ink);
   font-family: var(--font-sans);
-  font-size: 0.98rem;
+  /* >= 16px evita o zoom automático do iOS ao focar */
+  font-size: max(16px, 1rem);
   line-height: 1.5;
 }
 
@@ -1192,7 +1234,13 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+/* Em telas estreitas, modo + enviar descem para a linha de baixo, sempre à direita */
+.composer-right-tools {
+  margin-inline-start: auto;
 }
 
 .composer-left-tools,
@@ -1202,12 +1250,24 @@ button {
   gap: 8px;
 }
 
+.composer-scope-select {
+  min-block-size: var(--target-size);
+  max-inline-size: 190px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--hairline);
+  background: var(--p-surface);
+  color: var(--p-muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
 /* Seletor de Modo Inline estilo Gemini ao lado do envio */
 .mode-trigger-pill {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-block-size: 36px;
+  min-block-size: var(--target-size);
   padding: 4px 12px 4px 8px;
   border-radius: var(--r-pill);
   border: 1px solid var(--hairline);
@@ -1244,8 +1304,8 @@ button {
 }
 
 .send-circle-btn {
-  inline-size: 38px;
-  block-size: 38px;
+  inline-size: max(38px, var(--target-size));
+  block-size: max(38px, var(--target-size));
   border-radius: 50%;
   border: 0;
   background: var(--p-ink);
@@ -1340,7 +1400,7 @@ button {
 
 .segmented-btn {
   flex: 1;
-  min-block-size: 34px;
+  min-block-size: var(--target-size);
   border-radius: 6px;
   border: 1px solid var(--hairline);
   background: var(--p-surface);
@@ -1527,11 +1587,12 @@ button {
   min-block-size: 46px;
   padding: 10px 12px;
   border-radius: var(--r-sm);
-  border: 1px solid var(--hairline-strong);
+  border: 1px solid var(--field-border);
   background: var(--p-bg);
   color: var(--p-ink);
   font-family: var(--font-sans);
-  font-size: 0.94rem;
+  /* >= 16px evita o zoom automático do iOS ao focar */
+  font-size: max(16px, 1rem);
 }
 
 .field-textarea {
@@ -1543,6 +1604,153 @@ button {
   font-size: 0.82rem;
   color: var(--p-danger);
   font-weight: 500;
+}
+
+/* Avisos, selos e ações reutilizáveis */
+.alert {
+  padding: 12px 16px;
+  border-radius: var(--r-sm);
+  border: 1px solid currentColor;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.alert--error {
+  background: var(--p-danger-bg);
+  color: var(--p-danger);
+}
+
+.alert--warn {
+  background: var(--p-warn-bg);
+  color: var(--p-warn);
+  border-color: rgba(154, 91, 0, 0.25);
+}
+
+.alert--ok {
+  background: var(--p-ok-bg);
+  color: var(--p-ok);
+}
+
+.stage-alert {
+  margin: 12px var(--edge-pad) 0;
+}
+
+.badge-offline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--p-warn-bg);
+  color: var(--p-warn);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--hairline);
+}
+
+.card-actions-end {
+  margin-inline-start: auto;
+}
+
+/* Texto curto de retorno junto ao botão (Baixado / Sem conexão) */
+.action-note {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--p-ok);
+}
+
+.action-note.is-error {
+  color: var(--p-danger);
+}
+
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: var(--target-size);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--p-action);
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+
+.link-btn svg {
+  transition: rotate 160ms var(--ease-out-quart);
+}
+
+.link-btn[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+
+.pocket-summary {
+  margin-block-start: 8px;
+  padding: 14px 16px;
+  border-radius: var(--r-sm);
+  background: var(--p-surface);
+  border: 1px solid var(--hairline);
+}
+
+/* Lista de manuais completos: sem tabela e sem rolagem aninhada */
+.manual-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+}
+
+.manual-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border-block-end: 1px solid var(--hairline);
+}
+
+.manual-row:last-child {
+  border-block-end: 0;
+}
+
+.manual-row-text {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.manual-row-title {
+  display: block;
+  font-weight: 600;
+  color: var(--p-ink);
+  line-height: 1.35;
+}
+
+.manual-row-meta {
+  font-size: 0.8rem;
+  color: var(--p-muted);
+}
+
+.action-cluster {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-inline-start: auto;
+}
+
+.empty-note {
+  margin: 0;
+  color: var(--p-muted);
 }
 
 /* ==========================================================================
@@ -1610,10 +1818,26 @@ button {
 
 @media (max-width: 520px) {
   .top-bar-stats {
-    display: none !important;
+    display: none;
   }
 
   .composer-scope-select {
-    max-inline-size: 138px !important;
+    max-inline-size: 138px;
+  }
+}
+
+/* Movimento reduzido: corta animações e transições em todo o app */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .pulse-dot {
+    animation: none;
   }
 }

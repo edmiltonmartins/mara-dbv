@@ -44,6 +44,7 @@ export function Composer({
 }: ComposerProps) {
   const [popoverAberto, setPopoverAberto] = useState(false);
   const popoverContainerRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
 
   // Auto-ajuste de altura do textarea conforme digita
@@ -55,6 +56,11 @@ export function Composer({
     el.style.height = `${proximo}px`;
     el.style.overflowY = el.scrollHeight > 180 ? "auto" : "hidden";
   }, [valor, inputRef]);
+
+  // Ao abrir o popover, o foco vai para a primeira opção
+  useEffect(() => {
+    if (popoverAberto) popoverRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [popoverAberto]);
 
   // Fecha popover ao clicar fora ou pressionar Escape
   useEffect(() => {
@@ -183,17 +189,6 @@ export function Composer({
                 focarCampoEntrada();
               }}
               className="composer-scope-select"
-              style={{
-                minBlockSize: 34,
-                padding: "0 10px",
-                borderRadius: "var(--r-pill)",
-                border: "1px solid var(--hairline)",
-                background: "var(--p-surface)",
-                color: "var(--p-muted)",
-                fontSize: "0.78rem",
-                fontWeight: 500,
-                maxInlineSize: "190px",
-              }}
             >
               {categorias.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -216,13 +211,14 @@ export function Composer({
                 {modo === "simulado" ? <IconQuiz size={13} /> : <IconChat size={13} />}
               </span>
               <span>
-                {modo === "simulado" ? `Simulado · ${qtdQuestoes}q` : "Consulta"}
+                {modo === "simulado" ? `Simulado (${qtdQuestoes} questões)` : "Consulta"}
               </span>
               <IconChevronDown size={13} />
             </button>
 
             {popoverAberto && (
               <div
+                ref={popoverRef}
                 role="dialog"
                 aria-label="Modo de atuação da Mara"
                 className="mode-popover"
@@ -234,6 +230,7 @@ export function Composer({
                 <button
                   type="button"
                   onClick={() => escolherModo("consulta", true)}
+                  aria-pressed={modo === "consulta"}
                   className={`mode-option-card ${modo === "consulta" ? "is-selected" : ""}`}
                 >
                   <span className="mode-icon-circle" style={{ marginTop: 2 }}>
@@ -252,6 +249,7 @@ export function Composer({
                 <button
                   type="button"
                   onClick={() => escolherModo("simulado", false)}
+                  aria-pressed={modo === "simulado"}
                   className={`mode-option-card ${modo === "simulado" ? "is-selected" : ""}`}
                   style={{ marginTop: 4 }}
                 >
@@ -271,16 +269,13 @@ export function Composer({
                 {modo === "simulado" && (
                   <div className="quiz-suboptions">
                     <div className="eyebrow-mono">Quantidade de questões</div>
-                    <div className="segmented-row">
+                    <div className="segmented-row" role="group" aria-label="Quantidade de questões">
                       {[3, 5, 8].map((n) => (
                         <button
                           key={n}
                           type="button"
-                          onClick={() => {
-                            onChangeQtdQuestoes(n);
-                            setPopoverAberto(false);
-                            focarCampoEntrada();
-                          }}
+                          onClick={() => onChangeQtdQuestoes(n)}
+                          aria-pressed={qtdQuestoes === n}
                           className={`segmented-btn ${qtdQuestoes === n ? "is-active" : ""}`}
                         >
                           {n} questões
@@ -291,7 +286,7 @@ export function Composer({
                     <div className="eyebrow-mono" style={{ marginTop: 4 }}>
                       Nível da unidade
                     </div>
-                    <div className="segmented-row">
+                    <div className="segmented-row" role="group" aria-label="Nível da unidade">
                       {(
                         [
                           { id: "aspirante", label: "Aspirante" },
@@ -302,11 +297,8 @@ export function Composer({
                         <button
                           key={nv.id}
                           type="button"
-                          onClick={() => {
-                            onChangeNivelQuiz(nv.id);
-                            setPopoverAberto(false);
-                            focarCampoEntrada();
-                          }}
+                          onClick={() => onChangeNivelQuiz(nv.id)}
+                          aria-pressed={nivelQuiz === nv.id}
                           className={`segmented-btn ${nivelQuiz === nv.id ? "is-active" : ""}`}
                         >
                           {nv.label}
