@@ -183,15 +183,15 @@ export function AdminView({ onConfigAtualizada }: AdminViewProps) {
 
   if (verificando) {
     return (
-      <div className="page-container">
+      <main className="page-container" aria-busy="true">
         <p style={{ color: "var(--p-muted)" }}>Verificando credenciais da diretoria...</p>
-      </div>
+      </main>
     );
   }
 
   if (!autenticado) {
     return (
-      <div className="page-container" style={{ maxInlineSize: 480 }}>
+      <main className="page-container" style={{ maxInlineSize: 480 }}>
         <header className="page-header">
           <span className="eyebrow-mono">Acesso Restrito · Diretoria</span>
           <h1 style={{ fontSize: "1.65rem" }}>Painel Administrativo</h1>
@@ -226,12 +226,12 @@ export function AdminView({ onConfigAtualizada }: AdminViewProps) {
             {entrando ? "Autenticando..." : "Entrar no Painel"}
           </button>
         </form>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="page-container">
+    <main className="page-container">
       <header
         className="page-header"
         style={{
@@ -277,40 +277,18 @@ export function AdminView({ onConfigAtualizada }: AdminViewProps) {
       )}
 
       {avisoSucesso && (
-        <div
-          role="status"
-          style={{
-            padding: "12px 16px",
-            borderRadius: "var(--r-sm)",
-            background: "var(--p-ok-bg)",
-            border: "1px solid var(--p-ok)",
-            color: "var(--p-ok)",
-            fontSize: "0.88rem",
-            fontWeight: 500,
-          }}
-        >
+        <div role="status" className="alert alert--ok">
           {avisoSucesso}
         </div>
       )}
 
       {avisoErro && (
-        <div
-          role="alert"
-          style={{
-            padding: "12px 16px",
-            borderRadius: "var(--r-sm)",
-            background: "var(--p-danger-bg)",
-            border: "1px solid var(--p-danger)",
-            color: "var(--p-danger)",
-            fontSize: "0.88rem",
-            fontWeight: 500,
-          }}
-        >
+        <div role="alert" className="alert alert--error">
           {avisoErro}
         </div>
       )}
 
-      <div className="filter-pills-scroller" role="tablist" aria-label="Abas administrativas">
+      <div className="filter-pills-scroller" role="group" aria-label="Seções do painel">
         {(
           [
             { id: "config", label: "Clube & Modelo IA" },
@@ -322,8 +300,7 @@ export function AdminView({ onConfigAtualizada }: AdminViewProps) {
           <button
             key={t.id}
             type="button"
-            role="tab"
-            aria-selected={subAba === t.id}
+            aria-pressed={subAba === t.id}
             onClick={() => {
               setSubAba(t.id);
               setAvisoErro(null);
@@ -552,9 +529,15 @@ export function AdminView({ onConfigAtualizada }: AdminViewProps) {
                         type="button"
                         aria-label={`Remover manual ${m.titulo}`}
                         onClick={async () => {
-                          await removerManualAdmin(m.id);
-                          await carregarDadosPainel();
-                          onConfigAtualizada();
+                          if (!window.confirm(`Remover o manual "${m.titulo}" do acervo? A Mara deixa de consultá-lo.`)) return;
+                          setAvisoErro(null);
+                          try {
+                            await removerManualAdmin(m.id);
+                            await carregarDadosPainel();
+                            onConfigAtualizada();
+                          } catch {
+                            setAvisoErro(`Não deu para remover "${m.titulo}". Sem conexão? Tente quando tiver sinal.`);
+                          }
                         }}
                         className="icon-btn"
                         style={{ color: "var(--p-danger)" }}
@@ -617,8 +600,13 @@ export function AdminView({ onConfigAtualizada }: AdminViewProps) {
                     type="button"
                     aria-label="Excluir avaliação"
                     onClick={async () => {
-                      await removerFeedbackAdmin(fb.id);
-                      await carregarDadosPainel();
+                      setAvisoErro(null);
+                      try {
+                        await removerFeedbackAdmin(fb.id);
+                        await carregarDadosPainel();
+                      } catch {
+                        setAvisoErro("Não deu para excluir a avaliação. Tente quando tiver sinal.");
+                      }
                     }}
                     className="icon-btn"
                   >
@@ -671,6 +659,6 @@ export function AdminView({ onConfigAtualizada }: AdminViewProps) {
           </div>
         </form>
       )}
-    </div>
+    </main>
   );
 }
