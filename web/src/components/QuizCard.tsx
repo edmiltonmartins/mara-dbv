@@ -13,6 +13,7 @@ interface QuizCardProps {
   markdownFallback: string;
   trechos: TrechoRecuperado[];
   categoria: string;
+  online?: boolean;
   onBaixarPdf: (params: {
     pergunta: string;
     resposta_md: string;
@@ -36,10 +37,12 @@ export function QuizCard({
   markdownFallback,
   trechos,
   categoria,
+  online = true,
   onBaixarPdf,
 }: QuizCardProps) {
   const [respostas, setRespostas] = useState<Record<number, number>>({});
   const [baixandoPdf, setBaixandoPdf] = useState(false);
+  const [erroPdf, setErroPdf] = useState(false);
 
   const totalQuestoes = quiz.questoes.length;
   const respondidas = Object.keys(respostas).length;
@@ -57,8 +60,9 @@ export function QuizCard({
   }
 
   async function handleExportarProva() {
-    if (baixandoPdf) return;
+    if (baixandoPdf || !online) return;
     setBaixandoPdf(true);
+    setErroPdf(false);
     try {
       await onBaixarPdf({
         pergunta: perguntaTema || quiz.titulo,
@@ -67,6 +71,8 @@ export function QuizCard({
         categoria,
         modo_quiz: true,
       });
+    } catch {
+      setErroPdf(true);
     } finally {
       setBaixandoPdf(false);
     }
@@ -109,6 +115,7 @@ export function QuizCard({
                   const textoSemPrefixo = altTexto.replace(/^[A-Da-d][\)\.\-]\s*/, "");
                   const ehCorreta = aIdx === questao.indice_correto;
                   const foiClicada = escolhida === aIdx;
+                  const mostrarMarca = jaRespondeu && (ehCorreta || foiClicada);
 
                   let estadoClasse = "";
                   if (jaRespondeu) {
@@ -117,24 +124,39 @@ export function QuizCard({
                   }
 
                   return (
+                    // aria-disabled (e não disabled) mantém o foco no botão após responder
                     <button
                       key={aIdx}
                       type="button"
-                      disabled={jaRespondeu}
+                      aria-disabled={jaRespondeu ? "true" : undefined}
                       onClick={() => selecionarAlternativa(qIdx, aIdx)}
                       className={`quiz-option-btn ${estadoClasse}`}
                     >
                       <span className="quiz-option-letter">{letra}</span>
                       <span>{textoSemPrefixo}</span>
+                      {mostrarMarca && (
+                        <>
+                          <span className="quiz-option-mark" aria-hidden="true">
+                            {ehCorreta ? "✓" : "✗"}
+                          </span>
+                          <span className="sr-only">
+                            {foiClicada ? ", sua resposta" : ""}
+                            {ehCorreta ? ", resposta certa" : ", resposta errada"}
+                          </span>
+                        </>
+                      )}
                     </button>
                   );
                 })}
               </div>
 
+              <div role="status" className="quiz-explanation-slot">
               {jaRespondeu && (
                 <div className="quiz-explanation">
                   <strong style={{ color: escolhida === questao.indice_correto ? "var(--p-ok)" : "var(--p-danger)" }}>
-                    {escolhida === questao.indice_correto ? "Resposta correta. " : "Atenção ao regulamento. "}
+                    {escolhida === questao.indice_correto
+                      ? "Isso mesmo! "
+                      : `Quase! A resposta certa é a ${LETRAS[questao.indice_correto] || questao.indice_correto + 1}. `}
                   </strong>
                   {questao.explicacao}
                   {questao.fonte && (
@@ -151,6 +173,7 @@ export function QuizCard({
                   )}
                 </div>
               )}
+              </div>
             </div>
           );
         })}
@@ -160,20 +183,27 @@ export function QuizCard({
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           {respondidas > 0 && (
             <button type="button" onClick={reiniciarSimulado} className="btn-base">
-              Refazer no celular
+              Refazer simulado
             </button>
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportarProva}
-          aria-disabled={baixandoPdf ? "true" : undefined}
-          className="btn-base btn-primary"
-        >
-          <IconDownload size={15} />
-          <span>{baixandoPdf ? "Gerando prova..." : "Baixar Prova + Gabarito (PDF)"}</span>
-        </button>
+        <div className="action-cluster">
+          {erroPdf && (
+            <span role="alert" className="action-note is-error">
+              Sem conexão. Tente quando tiver sinal.
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleExportarProva}
+            aria-disabled={baixandoPdf || !online ? "true" : undefined}
+            className="btn-base btn-primary"
+          >
+            <IconDownload size={15} />
+            <span>{baixandoPdf ? "Gerando prova..." : "Baixar Prova + Gabarito (PDF)"}</span>
+          </button>
+        </div>
       </footer>
     </section>
   );

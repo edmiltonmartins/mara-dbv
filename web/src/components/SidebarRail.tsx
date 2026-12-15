@@ -3,7 +3,7 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   IconBook,
   IconChat,
@@ -54,6 +54,34 @@ export function SidebarRail({
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [suportaWebInstall, setSuportaWebInstall] = useState(false);
   const [instalando, setInstalando] = useState(false);
+  const [ehMobile, setEhMobile] = useState(false);
+  const railRef = useRef<HTMLElement | null>(null);
+  const jaAbriu = useRef(false);
+
+  // Mesmo breakpoint do CSS da gaveta (globals.css, max-width: 860px)
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 860px)");
+    const atualizar = () => setEhMobile(mq.matches);
+    atualizar();
+    mq.addEventListener("change", atualizar);
+    return () => mq.removeEventListener("change", atualizar);
+  }, []);
+
+  // Gaveta mobile: foco no primeiro item ao abrir; ao fechar, devolve ao botão de menu
+  // (só se o foco ainda estiver na gaveta, para não roubar o foco do campo de pergunta)
+  useEffect(() => {
+    if (!ehMobile) return;
+    if (mobileAberta) {
+      jaAbriu.current = true;
+      railRef.current?.querySelector<HTMLElement>(".rail-nav button")?.focus();
+    } else if (jaAbriu.current) {
+      jaAbriu.current = false;
+      const ativo = document.activeElement;
+      if (!ativo || ativo === document.body || railRef.current?.contains(ativo)) {
+        document.querySelector<HTMLButtonElement>(".mobile-menu-trigger")?.focus();
+      }
+    }
+  }, [mobileAberta, ehMobile]);
 
   // Instalação progressiva PWA (modern-web-guidance: install-web-app)
   useEffect(() => {
@@ -114,6 +142,8 @@ export function SidebarRail({
       />
 
       <aside
+        ref={railRef}
+        inert={ehMobile && !mobileAberta}
         aria-label="Navegação principal e histórico"
         className={`sidebar-rail ${recolhida ? "is-collapsed" : ""} ${
           mobileAberta ? "is-mobile-open" : ""
@@ -185,6 +215,7 @@ export function SidebarRail({
               onFecharMobile();
             }}
             title="Chat com a Mara"
+            aria-current={abaAtiva === "chat" ? "page" : undefined}
             className={`rail-nav-btn ${abaAtiva === "chat" ? "is-active" : ""}`}
           >
             <IconChat size={17} />
@@ -198,6 +229,7 @@ export function SidebarRail({
               onFecharMobile();
             }}
             title="Biblioteca Oficial (Offline)"
+            aria-current={abaAtiva === "biblioteca" ? "page" : undefined}
             className={`rail-nav-btn ${abaAtiva === "biblioteca" ? "is-active" : ""}`}
           >
             <IconBook size={17} />
@@ -211,6 +243,7 @@ export function SidebarRail({
               onFecharMobile();
             }}
             title="Painel da Diretoria"
+            aria-current={abaAtiva === "diretoria" ? "page" : undefined}
             className={`rail-nav-btn ${abaAtiva === "diretoria" ? "is-active" : ""}`}
           >
             <IconShield size={17} />
@@ -270,7 +303,11 @@ export function SidebarRail({
                   <button
                     type="button"
                     aria-label={`Excluir estudo ${conv.titulo}`}
-                    onClick={() => onExcluirConversa(conv.id)}
+                    onClick={() => {
+                      if (window.confirm(`Apagar o estudo "${conv.titulo}"? Não dá para desfazer.`)) {
+                        onExcluirConversa(conv.id);
+                      }
+                    }}
                     className="history-delete-btn"
                   >
                     <IconTrash size={14} />
