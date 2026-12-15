@@ -5,6 +5,7 @@
 quanto com Google Cloud Vertex AI Express Mode (chaves AQ...)."""
 from __future__ import annotations
 
+import logging
 import re
 import time
 from collections.abc import Iterator
@@ -14,8 +15,10 @@ from google import genai
 from google.genai import types
 
 from .config import Config, criar_cliente_genai
-from .db import RepositorioRAG, TrechoRecuperado
-from .embeddings import Embedder
+from .db import RepositorioRAG, TrechoRecuperado, extrair_termos_nucleo_consulta
+from .embeddings import Embedder, normalizar_texto_busca
+
+_log = logging.getLogger("chatdbv.rag")
 
 INSTRUCAO_SISTEMA_DBV = """Você é a **Mara** (nome inspirado na saudação *Maranata*), a instrutora e assistente de Inteligência Artificial oficial de apoio ao Clube de Desbravadores na Divisão Sul-Americana (DSA / Brasil).
 Seu objetivo é responder dúvidas de desbravadores, conselheiros, instrutores e diretores com base ESTRITA nos manuais e documentos oficiais fornecidos no bloco CONTEXTO DOS MANUAIS.
@@ -315,6 +318,13 @@ def _extrair_texto_chunk(chunk: object) -> str:
         return ""
 
 
+_GATILHOS_CONTINUACAO = {
+    "entao", "completa", "completo", "toda", "todo", "sugestao", "frase", "responder",
+    "responde", "resposta", "ele", "ela", "eles", "elas", "isso", "essa", "esse", "essas",
+    "esses", "correta", "correto", "mesmo", "tambem", "alem", "depois", "antes",
+}
+
+
 def construir_consulta_contextual(
     pergunta: str,
     historico_recente: list[dict] | None = None,
@@ -334,17 +344,14 @@ def construir_consulta_contextual(
     if not previas_user:
         return limpa
 
-    palavras_atuais = re.findall(r"[a-zA-Zà-úÀ-Ú0-9]{3,}", limpa.lower())
-    gatilhos_continuacao = {
-        "entao", "então", "completa", "completo", "toda", "todo", "sugestao", "sugestão",
-        "frase", "responder", "responde", "resposta", "ele", "ela", "isso", "essa", "esse",
-        "correta", "correto", "mesmo", "tambem", "também", "alem", "além", "depois", "antes",
-    }
-    eh_curta_ou_anaforica = (
-        len(palavras_atuais) <= 9
-        or any(p in gatilhos_continuacao for p in palavras_atuais)
-    )
-    if not eh_curta_ou_anaforica:
+    norm = normalizar_texto_busca(limpa)
+    palavras = set(re.findall(r"[a-z0-9]+", norm))
+    # Só ancora com sinal de continuação: termo anafórico/gatilho ou ≤1 termo de conteúdo.
+    # Perguntas curtas com assunto próprio (ex.: "qual a cor do amigo?") não herdam o tema anterior.
+    if not (
+        palavras & _GATILHOS_CONTINUACAO
+        or len(extrair_termos_nucleo_consulta(norm)) <= 1
+    ):
         return limpa
 
     contexto_topico = " ".join(previas_user[-2:])[:360]
@@ -456,8 +463,8 @@ class MotorRAG:
                         "max_output_tokens": MAX_OUTPUT_TOKENS,
                     },
                 }
-                if previous_interaction_id:
-                    kwargs["previous_interaction_id"] = previous_interaction_id
+                # Sem previous_interaction_id: encadear acumularia os contextos dos manuais de
+                # todos os turnos; o histórico curto já vai no prompt.
                 interaction = self.client.interactions.create(**kwargs)
                 inter_id = getattr(interaction, "id", None)
                 self.ultimo_interaction_id = inter_id
@@ -469,8 +476,8 @@ class MotorRAG:
                     trechos=trechos,
                     interaction_id=inter_id,
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                _log.warning("Interactions API falhou; usando generate_content: %s", type(exc).__name__)
 
         # 2. Chaves AQ... e fallback direto via generate_content com failover instantâneo
         ultimo_erro: Exception | None = None
@@ -554,9 +561,7 @@ class MotorRAG:
                         },
                         "stream": True,
                     }
-                    if previous_interaction_id:
-                        kwargs["previous_interaction_id"] = previous_interaction_id
-
+                    # Sem previous_interaction_id (ver `responder`).
                     stream = self.client.interactions.create(**kwargs)
                     emitiu_texto = False
                     for event in stream:
@@ -574,8 +579,8 @@ class MotorRAG:
                                     yield txt
                     if emitiu_texto:
                         return
-                except Exception:
-                    pass
+                except Exception as exc:
+                    _log.warning("Interactions API (stream) falhou; usando generate_content_stream: %s", type(exc).__name__)
 
             ultimo_erro: Exception | None = None
             for mod in _lista_modelos(self.cfg.modelo_chat):
@@ -714,7 +719,8 @@ class MotorRAG:
                 )
                 if inter and inter.output_text:
                     dados_quiz = _json.loads(inter.output_text)
-            except Exception:
+            except Exception as exc:
+                _log.warning("Quiz via Interactions API falhou; usando generate_content: %s", type(exc).__name__)
                 dados_quiz = None
 
         if dados_quiz is None:
