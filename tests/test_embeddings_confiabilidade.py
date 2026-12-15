@@ -134,3 +134,33 @@ def test_recuperar_aplica_piso_so_com_vetor_real(fallback, sim, esperado_vazio):
     repo.buscar_hibrido.return_value = [_trecho(sim)]
     motor = MotorRAG(Config(database_url="", gemini_api_key="k"), repo, embedder=emb, client=MagicMock())
     assert (motor.recuperar("pergunta") == []) is esperado_vazio
+
+
+def test_indexacao_espera_a_cota_e_consulta_nao(monkeypatch):
+    esperas = []
+    monkeypatch.setattr(embeddings.time, "sleep", esperas.append)
+    item = MagicMock(values=[1.0] + [0.0] * 767)
+    emb, client = _emb(erro=[Exception("429 RESOURCE_EXHAUSTED")] * 4 + [MagicMock(embeddings=[item])])
+    assert len(emb.documentos(["a"])) == 1
+    assert esperas == [embeddings.ESPERA_COTA_S] * 4
+
+    emb, client = _emb(erro=Exception("429 RESOURCE_EXHAUSTED"))
+    esperas.clear()
+    assert emb.consulta("x") is None
+    assert embeddings.ESPERA_COTA_S not in esperas and client.models.embed_content.call_count == 3
+
+
+def test_ingerir_pasta_segue_apos_falha_de_um_manual(tmp_path, monkeypatch):
+    for nome in ("a.md", "b.md"):
+        (tmp_path / nome).write_text("conteudo", encoding="utf-8")
+    vistos = []
+
+    def falso(arq, repo, emb, forcar=False):
+        vistos.append(arq.name)
+        if arq.name == "a.md":
+            raise RuntimeError("cota")
+        return "ok"
+
+    monkeypatch.setattr(ingestao, "ingerir_arquivo", falso)
+    assert ingestao.ingerir_pasta(tmp_path, MagicMock(), MagicMock()) == ["ok"]
+    assert vistos == ["a.md", "b.md"]

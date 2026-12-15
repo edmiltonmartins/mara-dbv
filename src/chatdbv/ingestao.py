@@ -6,6 +6,7 @@ precedência normativa de OMDs (Orientações do Ministério de Desbravadores) e
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -237,5 +238,9 @@ def ingerir_pasta(
     )
     resultados: list[ResultadoIngestao] = []
     for arq in arquivos:
-        resultados.append(ingerir_arquivo(arq, repo, embedder, forcar=forcar))
+        try:
+            resultados.append(ingerir_arquivo(arq, repo, embedder, forcar=forcar))
+        except Exception as exc:
+            # um manual com falha não impede os demais; ele é tentado de novo na próxima subida
+            logging.getLogger(__name__).warning("Falha ao indexar %s: %s", arq.name, exc)
     return resultados

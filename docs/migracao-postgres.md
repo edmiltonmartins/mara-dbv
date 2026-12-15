@@ -5,15 +5,14 @@
 
 A Mara passou a usar **somente PostgreSQL 17 + pgvector**. O SQLite (`data/chatdbv_local.sqlite`) deixa de ser lido pelo app; este roteiro copia o que importa para o PostgreSQL e sobe o novo serviço na VPS.
 
-> Nada aqui foi executado. Todos os comandos remotos exigem confirmação explícita do dono (regra do `CLAUDE.md` raiz: nada de SSH/`docker compose up/down` sem confirmação).
+> Todos os comandos remotos exigem confirmação explícita do dono (regra do `CLAUDE.md` raiz: nada de SSH/`docker compose up/down` sem confirmação).
 
 ## O que a migração leva
 
 | Dado | Vai? | Observação |
 |---|---|---|
 | Conversas e feedback | sim | são os únicos dados que não se recriam |
-| Manuais e chunks (com embeddings) | sim | ids preservados, sem gastar API |
-| Reindexação | **acontece mesmo assim** | a chave de indexação agora inclui `VERSAO_PIPELINE` e a identidade do embedder. Os manuais copiados têm a chave antiga, então o app reindexa tudo em segundo plano na 1ª subida (precisa de `GEMINI_API_KEY` válida; custa chamadas de embedding). Enquanto isso a busca usa o acervo copiado. |
+| Manuais e chunks | **não** (`--so-historico`) | a produção usava o vetorizador local (chave `AQ.`) e agora usa o `gemini-embedding-001`: vetores de espaços diferentes não se comparam. O app reindexa o acervo na 1ª subida, com o chat em manutenção (`CHAT_ATIVO=false`). A cota gratuita (~100 trechos/min) faz a indexação esperar a janela virar; ~1.250 trechos levam uns 15 minutos. |
 
 ## 1. Preparar (no seu computador)
 
@@ -114,46 +113,32 @@ DATABASE_URL=postgresql://mara_app:<senha do app>@mara-db:5432/mara
 
 Senha com caracteres especiais precisa de URL-encode; por isso prefira `openssl rand -hex`.
 
-## 4. Ordem dos comandos (VPS)
+## 4. Ordem dos passos
 
-Os passos 1 a 3 podem rodar com o app antigo no ar (a simulação e uma primeira cópia). A **cópia final** precisa ser feita com o app antigo parado, senão conversas gravadas no SQLite nesse intervalo ficam de fora. Rodar o script de novo atualiza conversas que mudaram desde a cópia anterior.
+O compose fica no repositório raiz e o deploy da raiz faz `git reset --hard`: o serviço `mara-db` só persiste se entrar pela `main` da raiz. O app antigo ignora o banco enquanto o `.env` não tiver `DATABASE_URL`, então a ordem abaixo não derruba nada até o passo 4.
+
+1. **VPS:** backup (seção 2), `.env.postgres`, volume com dono 1001 e teste descartável da imagem (seção 3).
+2. **Repositório raiz:** PR `develop` → `main` com o serviço `mara-db`. O merge dispara o deploy da raiz, que sobe o banco; o `mara-app` antigo continua com o SQLite.
+3. **VPS:** cria a role `mara_app` (seção 3) e acrescenta ao `mara-dbv/.env` `DATABASE_URL=...` e `CHAT_ATIVO=false`. O app em execução não relê o `env_file`; só o container novo do passo 4 lê.
+4. **Repositório `mara-dbv`:** merge do PR `develop` → `main`. O deploy sobe o app novo, que cria o esquema e reindexa o acervo em segundo plano (acompanhe com `sudo docker logs -f infinito-mara-app`).
+5. **VPS:** copia o histórico (o SQLite ficou parado no passo 4, então a cópia é a final):
 
 ```bash
-cd /home/ubuntu/projetos-infinito
-
-# 1. sobe só o banco (depois de editar o compose e criar os arquivos de ambiente)
-docker compose -f deploy/docker-compose.yml up -d mara-db
-docker compose -f deploy/docker-compose.yml ps mara-db        # espere "healthy"
-
-# 2. constrói a imagem nova do app (sem subir)
-docker compose -f deploy/docker-compose.yml build mara-app
-
-# 3. migração: simulação e depois a real (idempotente, pode repetir).
-#    O script não vai na imagem (só src/); monte-o por volume. O SQLite vem de mara-dbv/data.
-docker compose -f deploy/docker-compose.yml run --rm --no-deps \
-  -v $PWD/mara-dbv/scripts:/app/scripts:ro mara-app \
-  python scripts/migrar_sqlite_para_postgres.py --dry-run
-docker compose -f deploy/docker-compose.yml run --rm --no-deps \
-  -v $PWD/mara-dbv/scripts:/app/scripts:ro mara-app \
-  python scripts/migrar_sqlite_para_postgres.py
-
-# 3b. janela de manutenção: para o app antigo e faz a cópia final
-docker compose -f deploy/docker-compose.yml stop mara-app
-docker compose -f deploy/docker-compose.yml run --rm --no-deps \
-  -v $PWD/mara-dbv/scripts:/app/scripts:ro mara-app \
-  python scripts/migrar_sqlite_para_postgres.py
-
-# 4. publica o app novo (o merge do PR develop -> main no mara-dbv dispara o deploy;
-#    manualmente, e só com confirmação):
-docker compose -f deploy/docker-compose.yml up -d --build mara-app
+cd /home/ubuntu/projetos-infinito/deploy
+sudo docker compose run --rm --no-deps -v $PWD/../mara-dbv/scripts:/app/scripts:ro mara-app \
+  python scripts/migrar_sqlite_para_postgres.py --so-historico --dry-run
+sudo docker compose run --rm --no-deps -v $PWD/../mara-dbv/scripts:/app/scripts:ro mara-app \
+  python scripts/migrar_sqlite_para_postgres.py --so-historico
 ```
+
+6. Quando o Painel da Diretoria mostrar todos os manuais indexados, reative o chat pelo próprio painel (ou `CHAT_ATIVO=true` no `.env`).
 
 ## 5. Verificação
 
-- Relatório do script: `origem == copiadas + puladas` em `manuais`, `chunks`, `conversas` e `feedback`.
+- Relatório do script: `origem == copiadas + puladas` em `conversas` e `feedback`.
 - `docker compose logs mara-app | tail -50`: sem `DATABASE_URL ausente` e sem tracebacks.
 - `curl -s https://mara.infinitosoft.com/api/health` com `status: ok`.
-- Painel da Diretoria: motor "PostgreSQL + pgvector (busca híbrida em Python)"; contagens de manuais e trechos iguais às do SQLite.
+- Painel da Diretoria: motor "PostgreSQL + pgvector (busca híbrida em Python)"; todos os manuais de `data/manuais` listados (o número de trechos muda com o chunking novo).
 - Pergunte algo no chat e confira a citação de documento e página; abra uma conversa antiga do histórico.
 - Contagem direta: `docker exec infinito-mara-db psql -U mara -d mara -c "select count(*) from chunks"`.
 - Dimensão dos vetores: `... -c "select count(*) from chunks where vector_dims(embedding) <> 768"` deve dar 0.

@@ -82,3 +82,20 @@ def test_migra_tudo_preserva_ids_e_e_idempotente(repo, sqlite_antigo: Path) -> N
 def test_origem_inexistente_da_erro_claro(repo, tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="não encontrado"):
         migrar_mod.migrar(tmp_path / "nao_existe.sqlite", repo.database_url)
+
+
+def test_so_historico_e_conversa_atualizada_depois(repo, sqlite_antigo: Path) -> None:
+    # o acervo já reindexado pelo app ocupa os ids: o histórico entra mesmo assim
+    repo.salvar_manual_com_chunks("Novo", "novo.md", "GERAL", "x", 1, [], [])
+    rel = migrar_mod.migrar(sqlite_antigo, repo.database_url, so_historico=True)
+    assert rel["manuais"]["origem"] == 0 and rel["chunks"]["origem"] == 0
+    assert rel["conversas"]["copiadas"] == 1 and rel["feedback"]["copiadas"] == 1
+    assert [m.arquivo for m in repo.listar_manuais()] == ["novo.md"]
+
+    # conversa alterada no SQLite depois da 1ª cópia é atualizada; a mais antiga não sobrescreve
+    con = sqlite3.connect(sqlite_antigo)
+    con.execute("UPDATE conversas SET titulo = 'Nova', atualizado_em = '2026-03-05 00:00:00' WHERE id = 'c1'")
+    con.commit()
+    con.close()
+    migrar_mod.migrar(sqlite_antigo, repo.database_url, so_historico=True)
+    assert repo.carregar_conversa("c1", "dev")[0].titulo == "Nova"

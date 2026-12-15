@@ -226,35 +226,50 @@ class Embedder:
         modelo = "hashing-local" if self.usando_fallback_local else self.cfg.modelo_embedding
         return f"{modelo}@{self.cfg.dimensao}"
 
-    def _embed_lote(self, textos: list[str], tarefa: TipoTarefa) -> list[np.ndarray]:
+    def _chamar_api(self, textos: list[str], tarefa: TipoTarefa) -> list[np.ndarray]:
+        resp = self.client.models.embed_content(
+            model=self.cfg.modelo_embedding,
+            contents=textos,
+            config=types.EmbedContentConfig(
+                task_type=tarefa,
+                output_dimensionality=self.cfg.dimensao,
+            ),
+        )
+        return [normalizar(e.values) for e in resp.embeddings]
+
+    def _embed_lote(
+        self, textos: list[str], tarefa: TipoTarefa, paciente: bool = False
+    ) -> list[np.ndarray]:
+        """`paciente` (indexação): com a cota por minuto esgotada (429), espera a janela virar
+        em vez de desistir; a consulta do usuário nunca espera tanto."""
         if self.usando_fallback_local:
             return [_vetor_hashing_local(t, self.cfg.dimensao) for t in textos]
 
         espera = 2.0
-        for tentativa in range(3):
+        tentativa = 0
+        cotas = 0
+        while True:
             try:
-                resp = self.client.models.embed_content(
-                    model=self.cfg.modelo_embedding,
-                    contents=textos,
-                    config=types.EmbedContentConfig(
-                        task_type=tarefa,
-                        output_dimensionality=self.cfg.dimensao,
-                    ),
-                )
-                return [normalizar(e.values) for e in resp.embeddings]
+                return self._chamar_api(textos, tarefa)
             except Exception as exc:
+                if paciente and _cota_esgotada(exc) and cotas < ESPERAS_COTA:
+                    cotas += 1
+                    _log.info("Cota de embeddings esgotada; aguardando %s s (%d/%d)",
+                              ESPERA_COTA_S, cotas, ESPERAS_COTA)
+                    time.sleep(ESPERA_COTA_S)
+                    continue
                 if _transitorio(exc) and tentativa < 2:
+                    tentativa += 1
                     time.sleep(espera)
                     espera *= 2
                     continue
                 raise
-        raise RuntimeError("inalcançável")
 
     def documentos(self, textos: list[str]) -> list[np.ndarray]:
         saida: list[np.ndarray] = []
         for i in range(0, len(textos), LOTE):
             try:
-                saida.extend(self._embed_lote(textos[i : i + LOTE], "RETRIEVAL_DOCUMENT"))
+                saida.extend(self._embed_lote(textos[i : i + LOTE], "RETRIEVAL_DOCUMENT", paciente=True))
             except Exception as exc:
                 raise RuntimeError(
                     f"Falha ao gerar embeddings dos documentos ({self.identidade}); "
@@ -275,6 +290,15 @@ class Embedder:
         if len(_CACHE_CONSULTA) < 256:
             _CACHE_CONSULTA[chave] = vetor
         return vetor
+
+
+ESPERA_COTA_S = 65  # a cota gratuita é por minuto
+ESPERAS_COTA = 6
+
+
+def _cota_esgotada(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return "429" in msg or "resource_exhausted" in msg
 
 
 def _transitorio(exc: Exception) -> bool:

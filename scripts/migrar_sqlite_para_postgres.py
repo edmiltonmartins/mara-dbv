@@ -33,11 +33,14 @@ ORIGEM_PADRAO = RAIZ / "data" / "chatdbv_local.sqlite"
 TABELAS = ("manuais", "chunks", "conversas", "feedback")
 
 
-def migrar(origem: Path, database_url: str, dry_run: bool = False) -> dict[str, dict[str, int]]:
+def migrar(
+    origem: Path, database_url: str, dry_run: bool = False, so_historico: bool = False
+) -> dict[str, dict[str, int]]:
     """Devolve, por tabela, `origem` (linhas no SQLite), `copiadas` e `puladas`.
 
     Com `dry_run` tudo roda numa transação que é desfeita no fim (o esquema é criado
-    antes, pois é idempotente e inofensivo)."""
+    antes, pois é idempotente e inofensivo). Com `so_historico` copia só conversas e
+    feedback: o acervo é reindexado pelo app (útil quando o embedder mudou)."""
     if not origem.is_file():
         raise FileNotFoundError(f"SQLite de origem não encontrado: {origem}")
     repo = PostgresRepositorio(database_url)
@@ -51,10 +54,11 @@ def migrar(origem: Path, database_url: str, dry_run: bool = False) -> dict[str, 
         with repo._conectar() as pg:
             try:
                 with pg.cursor() as cur:
-                    _copiar_manuais_e_chunks(lite, cur, rel)
+                    if not so_historico:
+                        _copiar_manuais_e_chunks(lite, cur, rel)
+                        _acertar_sequencias(cur)
                     _copiar_conversas(lite, cur, rel)
                     _copiar_feedback(lite, cur, rel)
-                    _acertar_sequencias(cur)
             except Exception:
                 pg.rollback()
                 raise
@@ -64,6 +68,7 @@ def migrar(origem: Path, database_url: str, dry_run: bool = False) -> dict[str, 
                 pg.commit()
     finally:
         lite.close()
+        repo.fechar()
     return rel
 
 
@@ -152,6 +157,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Migra o SQLite antigo da Mara para o PostgreSQL.")
     ap.add_argument("--origem", type=Path, default=ORIGEM_PADRAO, help="arquivo SQLite (padrão: data/chatdbv_local.sqlite)")
     ap.add_argument("--dry-run", action="store_true", help="só relata as contagens; nada é gravado")
+    ap.add_argument("--so-historico", action="store_true", help="copia só conversas e feedback (o app reindexa o acervo)")
     args = ap.parse_args()
 
     url = Config.carregar().database_url.strip()
@@ -159,7 +165,7 @@ def main() -> int:
         print("ERRO: defina DATABASE_URL (PostgreSQL) no .env.", file=sys.stderr)
         return 1
     try:
-        rel = migrar(args.origem, url, dry_run=args.dry_run)
+        rel = migrar(args.origem, url, dry_run=args.dry_run, so_historico=args.so_historico)
     except (FileNotFoundError, RuntimeError, ValueError, sqlite3.Error, psycopg.Error) as exc:
         print(f"ERRO: {exc}", file=sys.stderr)
         return 1
