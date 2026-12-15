@@ -15,7 +15,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 
 from chatdbv.config import Config
-from chatdbv.db import SqliteRepositorio, TrechoRecuperado
+from chatdbv.db import TrechoRecuperado
 from chatdbv.rag import RespostaRAG, quiz_estruturado_para_markdown, verificar_resposta_zero_token
 from mara_api.main import criar_aplicacao
 
@@ -105,9 +105,7 @@ class FakeMotorAPI:
         return dados, md, [self._trecho_padrao]
 
 
-def _criar_client_teste(tmp_path: Path) -> TestClient:
-    repo = SqliteRepositorio(tmp_path / "api_test.sqlite")
-    repo.inicializar_esquema()
+def _criar_client_teste(repo) -> TestClient:
     cfg = Config(
         database_url="",
         gemini_api_key="AIzaFakeKeyForTesting123456",
@@ -119,8 +117,8 @@ def _criar_client_teste(tmp_path: Path) -> TestClient:
     return TestClient(app)
 
 
-def test_health_emblems_e_biblioteca(tmp_path: Path) -> None:
-    client = _criar_client_teste(tmp_path)
+def test_health_emblems_e_biblioteca(repo) -> None:
+    client = _criar_client_teste(repo)
 
     r_health = client.get("/api/health", headers={"X-Device-Id": "dbv_dispositivo_01"})
     assert r_health.status_code == 200
@@ -144,8 +142,8 @@ def test_health_emblems_e_biblioteca(tmp_path: Path) -> None:
     assert r_pdf_guia.content.startswith(b"%PDF-")
 
 
-def test_chat_sse_persistencia_e_rate_limit(tmp_path: Path) -> None:
-    client = _criar_client_teste(tmp_path)
+def test_chat_sse_persistencia_e_rate_limit(repo) -> None:
+    client = _criar_client_teste(repo)
     headers = {"X-Device-Id": "dbv_dispositivo_sse01"}
 
     r_sse = client.post(
@@ -191,8 +189,8 @@ def test_chat_sse_persistencia_e_rate_limit(tmp_path: Path) -> None:
     assert r_pdf_conv.content.startswith(b"%PDF-")
 
 
-def test_quiz_interativo_estruturado_e_reidratacao(tmp_path: Path) -> None:
-    client = _criar_client_teste(tmp_path)
+def test_quiz_interativo_estruturado_e_reidratacao(repo) -> None:
+    client = _criar_client_teste(repo)
     headers = {"X-Device-Id": "dbv_quiz_tester_01"}
 
     r_quiz = client.post(
@@ -226,8 +224,8 @@ def test_quiz_interativo_estruturado_e_reidratacao(tmp_path: Path) -> None:
     assert client.get("/api/conversations", headers=headers).json() == []
 
 
-def test_autenticacao_e_painel_diretoria(tmp_path: Path) -> None:
-    client = _criar_client_teste(tmp_path)
+def test_autenticacao_e_painel_diretoria(repo) -> None:
+    client = _criar_client_teste(repo)
 
     # Sem login deve bloquear com 401
     assert client.get("/api/admin/dashboard").status_code == 401
@@ -256,8 +254,8 @@ def test_autenticacao_e_painel_diretoria(tmp_path: Path) -> None:
     assert client.get("/api/admin/dashboard").status_code == 401
 
 
-def test_servir_pwa_estatico_manifest_e_service_worker(tmp_path: Path) -> None:
-    client = _criar_client_teste(tmp_path)
+def test_servir_pwa_estatico_manifest_e_service_worker(repo) -> None:
+    client = _criar_client_teste(repo)
     pasta_out = RAIZ / "web" / "out"
     if not (pasta_out / "index.html").exists():
         return
@@ -277,9 +275,7 @@ def test_servir_pwa_estatico_manifest_e_service_worker(tmp_path: Path) -> None:
     assert r_sw.headers.get("service-worker-allowed") == "/"
 
 
-def test_download_manual_completo_pdf_markdown_e_traversal(tmp_path: Path) -> None:
-    repo = SqliteRepositorio(tmp_path / "api_test.sqlite")
-    repo.inicializar_esquema()
+def test_download_manual_completo_pdf_markdown_e_traversal(repo) -> None:
     ids = {
         arq: repo.salvar_manual_com_chunks(
             titulo=arq, arquivo=arq, categoria="CLASSES", sha256="x", paginas=1, chunks=[], vetores=[]

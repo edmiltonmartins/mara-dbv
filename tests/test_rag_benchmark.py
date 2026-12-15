@@ -15,13 +15,14 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import psycopg
 import pytest
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 
 from chatdbv.db import (
-    SqliteRepositorio,
+    PostgresRepositorio,
     _indexar_documento_lexical,
     extrair_termos_nucleo_consulta,
 )
@@ -92,11 +93,11 @@ CASOS_GOLDEN_BENCHMARK: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 
 @pytest.fixture(scope="module")
-def repo_acervo_benchmark(tmp_path_factory: pytest.TempPathFactory) -> tuple[SqliteRepositorio, HashingOfflineEmbedder]:
+def repo_acervo_benchmark(_esquema_pronto: str) -> tuple[PostgresRepositorio, HashingOfflineEmbedder]:
     """Indexa todos os manuais Markdown e OMDs oficiais num banco isolado para validação rápida em CI."""
-    pasta_tmp = tmp_path_factory.mktemp("mara_golden_rag")
-    repo = SqliteRepositorio(pasta_tmp / "golden.sqlite")
-    repo.inicializar_esquema()
+    with psycopg.connect(_esquema_pronto, autocommit=True) as conn:
+        conn.execute("TRUNCATE feedback, conversas, chunks, manuais RESTART IDENTITY CASCADE")
+    repo = PostgresRepositorio(_esquema_pronto)
     embedder = HashingOfflineEmbedder()
 
     manuais_dir = RAIZ / "data" / "manuais"
@@ -139,7 +140,7 @@ def test_preservacao_substantivo_no_e_nos_sem_colidir_com_preposicao() -> None:
     ids=[f"Q{i + 1:02d}" for i in range(len(CASOS_GOLDEN_BENCHMARK))],
 )
 def test_golden_benchmark_top3_assertividade_dsa(
-    repo_acervo_benchmark: tuple[SqliteRepositorio, HashingOfflineEmbedder],
+    repo_acervo_benchmark: tuple[PostgresRepositorio, HashingOfflineEmbedder],
     pergunta: str,
     esperados: tuple[str, ...],
 ) -> None:

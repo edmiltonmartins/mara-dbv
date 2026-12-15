@@ -14,7 +14,6 @@ sys.path.insert(0, str(RAIZ / "src"))
 
 from chatdbv.chunking import Pagina, dividir_documento, extrair_paginas, limpar_texto
 from chatdbv.config import verificar_senha_admin
-from chatdbv.db import SqliteRepositorio
 from chatdbv.embeddings import normalizar
 from chatdbv.ingestao import inferir_categoria, ingerir_arquivo
 from chatdbv.rag import montar_prompt_usuario
@@ -80,9 +79,7 @@ def test_normalizacao_embedding_768d() -> None:
     assert np.isclose(np.linalg.norm(normed), 1.0, atol=1e-6)
 
 
-def test_ingestao_idempotente_busca_hibrida_e_admin(tmp_path: Path) -> None:
-    repo = SqliteRepositorio(tmp_path / "teste.sqlite")
-    repo.inicializar_esquema()
+def test_ingestao_idempotente_busca_hibrida_e_admin(repo) -> None:
     embedder = FakeEmbedder()
 
     manuais_dir = RAIZ / "data" / "manuais"
@@ -137,7 +134,7 @@ def test_inferencia_de_categoria() -> None:
     assert inferir_categoria("04_manual_administrativo_e_ordem_unida_dsa.md") == "ADMINISTRATIVO"
 
 
-def test_persistencia_conversas_navegador_e_biblioteca(tmp_path: Path) -> None:
+def test_persistencia_conversas_navegador_e_biblioteca(repo) -> None:
     from chatdbv.biblioteca import CATALOGO_BIBLIOTECA
     from chatdbv.db import TrechoRecuperado
     from chatdbv.ingestao import CATEGORIAS_VALIDAS
@@ -146,8 +143,6 @@ def test_persistencia_conversas_navegador_e_biblioteca(tmp_path: Path) -> None:
     for item in CATALOGO_BIBLIOTECA:
         assert item.categoria in CATEGORIAS_VALIDAS
 
-    repo = SqliteRepositorio(tmp_path / "conv.sqlite")
-    repo.inicializar_esquema()
 
     trecho_fake = TrechoRecuperado(
         chunk_id=1,

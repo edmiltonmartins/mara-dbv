@@ -244,7 +244,7 @@ export function AdminView({ onConfigAtualizada }: AdminViewProps) {
       >
         <div>
           <span className="eyebrow-mono">
-            Painel da Diretoria · Motor {dashboard?.backend || "SQLite"}
+            Painel da Diretoria · Motor {dashboard?.backend || "PostgreSQL"}
           </span>
           <h1 style={{ fontSize: "clamp(1.45rem, 2.4vw, 1.95rem)", marginTop: 4 }}>
             Gestão da Instrutora Mara
