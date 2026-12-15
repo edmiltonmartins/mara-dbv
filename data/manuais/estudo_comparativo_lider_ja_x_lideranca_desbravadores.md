@@ -27,7 +27,7 @@ Códigos de referência: "Líder IV.3" = cartão de Líder, seção IV, item 3; 
 --- PAGINA 2 ---
 ## Estudo Comparativo Líder JA × Liderança de Desbravadores — Requisitos Gerais e Área Missão
 
-*(Levantamento local de apoio; não é norma oficial.)* As colunas Líder, +LM e +LMA são **acumuladas**: "+LM" = quem já fez Líder e Líder Máster; "+LMA" = quem já fez os três níveis.
+(Levantamento local de apoio; não é norma oficial.) As colunas Líder, +LM e +LMA são **acumuladas**: "+LM" = quem já fez Líder e Líder Máster; "+LMA" = quem já fez os três níveis.
 
 #### Requisitos Gerais do Líder JA
 
@@ -56,7 +56,7 @@ Códigos de referência: "Líder IV.3" = cartão de Líder, seção IV, item 3; 
 --- PAGINA 3 ---
 ## Estudo Comparativo Líder JA × Liderança de Desbravadores — Áreas Relacionamento, Nutrição e Templo
 
-*(Levantamento local de apoio; não é norma oficial.)*
+(Levantamento local de apoio; não é norma oficial.)
 
 #### Área RELACIONAMENTO
 
@@ -89,7 +89,7 @@ Códigos de referência: "Líder IV.3" = cartão de Líder, seção IV, item 3; 
 --- PAGINA 4 ---
 ## Estudo Comparativo Líder JA × Liderança de Desbravadores — Área Liderança e Totais por Nível
 
-*(Levantamento local de apoio; não é norma oficial.)*
+(Levantamento local de apoio; não é norma oficial.)
 
 #### Área LIDERANÇA
 
@@ -126,7 +126,7 @@ Leitura: cada nível de Desbravadores acrescenta pouca coisa em relação ao car
 --- PAGINA 5 ---
 ## Estudo Comparativo Líder JA × Liderança de Desbravadores — Trilha Proposta para um Líder Máster Avançado
 
-*(Proposta para análise do pastor e do Departamento de MJ da Associação/Missão; não é norma oficial.)*
+(Proposta para análise do pastor e do Departamento de MJ da Associação/Missão; não é norma oficial.)
 
 #### 1. Cumprir integralmente (sem equivalente nos cartões de Desbravadores)
 

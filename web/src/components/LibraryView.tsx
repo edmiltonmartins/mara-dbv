@@ -6,8 +6,15 @@
 import React, { useEffect, useState } from "react";
 import { IconChat, IconDownload, IconOffline, IconQuiz } from "./Icons";
 import { MarkdownContent } from "./MarkdownContent";
-import { baixarPdfGuiaBiblioteca, buscarBiblioteca, resolverUrlApi } from "@/lib/api";
+import {
+  baixarManualCompleto,
+  baixarPdfGuiaBiblioteca,
+  buscarBiblioteca,
+  resolverUrlApi,
+} from "@/lib/api";
 import type { BibliotecaPayload, CategoriaItem, GuiaBiblioteca } from "@/lib/types";
+
+const semAcentos = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 interface LibraryViewProps {
   categorias: CategoriaItem[];
@@ -27,6 +34,8 @@ export function LibraryView({
   const [filtroCat, setFiltroCat] = useState<string>("TODAS");
   const [guiaExpandidoId, setGuiaExpandidoId] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [buscaManual, setBuscaManual] = useState("");
+  const [baixandoId, setBaixandoId] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelado = false;
@@ -51,6 +60,24 @@ export function LibraryView({
   const guiasFiltrados = (dados?.guias || []).filter(
     (g) => filtroCat === "TODAS" || g.categoria === filtroCat,
   );
+
+  const termoBusca = semAcentos(buscaManual.trim());
+  const manuaisFiltrados = (dados?.manuais || []).filter(
+    (m) =>
+      (filtroCat === "TODAS" || m.categoria === filtroCat) &&
+      (!termoBusca || semAcentos(`${m.titulo} ${m.arquivo}`).includes(termoBusca)),
+  );
+
+  const baixarManual = async (manual: (typeof manuaisFiltrados)[number]) => {
+    setBaixandoId(manual.id);
+    try {
+      await baixarManualCompleto(manual);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Falha ao baixar o manual.");
+    } finally {
+      setBaixandoId(null);
+    }
+  };
 
   return (
     <div className="page-container">
@@ -225,6 +252,76 @@ export function LibraryView({
             </article>
           );
         })}
+      </section>
+
+      <section aria-labelledby="titulo-manuais-completos" className="form-panel" style={{ marginTop: 24 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <h2 id="titulo-manuais-completos" style={{ fontSize: "1.08rem" }}>
+            Manuais completos ({manuaisFiltrados.length})
+          </h2>
+          <p style={{ margin: 0, color: "var(--p-muted)", fontSize: "0.86rem" }}>
+            Todos os documentos que a Mara consulta. PDFs oficiais são baixados no original;
+            textos transcritos são entregues em PDF.
+          </p>
+        </div>
+
+        <div className="field-group">
+          <label htmlFor="busca-manual" className="field-label">
+            Buscar manual
+          </label>
+          <input
+            id="busca-manual"
+            type="search"
+            value={buscaManual}
+            onChange={(e) => setBuscaManual(e.target.value)}
+            placeholder="Ex.: uniformes, OMD 021, Líder JA"
+            className="field-input"
+          />
+        </div>
+
+        {manuaisFiltrados.length === 0 ? (
+          <p style={{ margin: 0, color: "var(--p-muted)" }}>
+            {(dados?.manuais || []).length === 0
+              ? "A lista de manuais aparece quando a Mara está online."
+              : "Nenhum manual encontrado para esta busca."}
+          </p>
+        ) : (
+          <div className="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Manual</th>
+                  <th>Categoria</th>
+                  <th>Páginas</th>
+                  <th>
+                    <span className="sr-only">Baixar</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {manuaisFiltrados.map((m) => (
+                  <tr key={m.id}>
+                    <td style={{ fontWeight: 600, color: "var(--p-ink)" }}>{m.titulo}</td>
+                    <td>{m.categoria_rotulo || m.categoria}</td>
+                    <td style={{ fontFamily: "var(--font-mono)" }}>{m.paginas}</td>
+                    <td>
+                      <button
+                        type="button"
+                        disabled={!online || baixandoId === m.id}
+                        onClick={() => baixarManual(m)}
+                        aria-label={`Baixar manual completo ${m.titulo}`}
+                        className="btn-base"
+                      >
+                        <IconDownload size={14} />
+                        <span>{baixandoId === m.id ? "Baixando…" : "Baixar"}</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );

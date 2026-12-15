@@ -275,3 +275,29 @@ def test_servir_pwa_estatico_manifest_e_service_worker(tmp_path: Path) -> None:
     r_sw = client.get("/sw.js")
     assert r_sw.status_code == 200
     assert r_sw.headers.get("service-worker-allowed") == "/"
+
+
+def test_download_manual_completo_pdf_markdown_e_traversal(tmp_path: Path) -> None:
+    repo = SqliteRepositorio(tmp_path / "api_test.sqlite")
+    repo.inicializar_esquema()
+    ids = {
+        arq: repo.salvar_manual_com_chunks(
+            titulo=arq, arquivo=arq, categoria="CLASSES", sha256="x", paginas=1, chunks=[], vetores=[]
+        )
+        for arq in ("omd_002_cartao_de_lideranca.pdf", "cartao_lider_ja_ministerio_jovem_2025.md", "../../.env")
+    }
+    cfg = Config(database_url="", gemini_api_key="AIzaFake", admin_password="x", nome_clube="Teste")
+    client = TestClient(criar_aplicacao(repo_override=repo, motor_override=FakeMotorAPI(), cfg_override=cfg))
+
+    r_pdf = client.get(f"/api/manuais/{ids['omd_002_cartao_de_lideranca.pdf']}/download")
+    assert r_pdf.status_code == 200
+    assert r_pdf.content == (RAIZ / "data" / "manuais" / "omd_002_cartao_de_lideranca.pdf").read_bytes()
+
+    r_md = client.get(f"/api/manuais/{ids['cartao_lider_ja_ministerio_jovem_2025.md']}/download")
+    assert r_md.status_code == 200
+    assert r_md.headers["content-type"] == "application/pdf"
+    assert r_md.content.startswith(b"%PDF")
+    assert 'filename="cartao_lider_ja_ministerio_jovem_2025.pdf"' in r_md.headers["content-disposition"]
+
+    assert client.get(f"/api/manuais/{ids['../../.env']}/download").status_code == 404
+    assert client.get("/api/manuais/99999/download").status_code == 404

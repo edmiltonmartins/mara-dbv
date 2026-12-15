@@ -8,6 +8,7 @@ import functools
 import io
 import json
 import logging
+import re
 import threading
 import uuid
 from contextlib import asynccontextmanager
@@ -752,6 +753,37 @@ def criar_aplicacao(
             content=pdf_bytes,
             media_type="application/pdf",
             headers={"Content-Disposition": f'attachment; filename="guia_mara_{item.id}.pdf"'},
+        )
+
+    @app.get("/api/manuais/{manual_id}/download")
+    def api_download_manual(
+        manual_id: int,
+        cfg: Config = Depends(obter_cfg),
+        repo: RepositorioRAG = Depends(obter_repo),
+    ):
+        """Baixa o manual completo indexado: PDF original ou Markdown/TXT renderizado em PDF."""
+        manual = next((m for m in repo.listar_manuais() if m.id == manual_id), None)
+        # .name impede path traversal mesmo se o nome gravado no banco vier adulterado
+        caminho = (RAIZ / "data" / "manuais" / Path(manual.arquivo).name) if manual else None
+        if caminho is None or not caminho.is_file():
+            raise HTTPException(status_code=404, detail="Manual não encontrado no acervo.")
+        nome_pdf = f"{caminho.stem}.pdf"
+        if caminho.suffix.lower() == ".pdf":
+            return FileResponse(caminho, media_type="application/pdf", filename=nome_pdf)
+        texto = re.sub(r"(?m)^---\s*PAGINA\s+\d+\s*---\s*$", "", caminho.read_text(encoding="utf-8"))
+        pdf_bytes = gerar_pdf_guia_biblioteca(
+            titulo=manual.titulo,
+            subtitulo=f"Documento completo indexado na Mara · {ROTULOS_CATEGORIAS.get(manual.categoria, manual.categoria)}",
+            badge=manual.categoria,
+            resumo_md=texto,
+            nome_clube=cfg.nome_clube,
+            rotulo_tipo="MANUAL COMPLETO",
+            subtitulo_doc="Acervo de Manuais da Biblioteca",
+        )
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{nome_pdf}"'},
         )
 
     # ==================== FEEDBACK PÚBLICO ====================
