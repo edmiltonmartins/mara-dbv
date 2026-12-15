@@ -107,6 +107,8 @@ class Config:
     nome_clube: str = "Divisão Sul-Americana (DSA)"
     chat_ativo: bool = True
     exibir_detalhes_tecnicos: bool = False
+    rerank_ativo: bool = False
+    modelo_rerank: str = "gemini-3.1-flash-lite"
     mensagem_manutencao: str = (
         "A Mara está em manutenção pela Diretoria para atualização de manuais. Voltamos em breve!"
     )
@@ -136,6 +138,8 @@ class Config:
             or "Divisão Sul-Americana (DSA)",
             chat_ativo=_to_bool(obter("CHAT_ATIVO", "true"), True),
             exibir_detalhes_tecnicos=_to_bool(obter("EXIBIR_DETALHES_TECNICOS", "false"), False),
+            rerank_ativo=_to_bool(obter("RERANK_ATIVO", "false"), False),
+            modelo_rerank=obter("MODELO_RERANK", "gemini-3.1-flash-lite").strip() or "gemini-3.1-flash-lite",
             mensagem_manutencao=obter(
                 "MENSAGEM_MANUTENCAO",
                 "A Mara está em manutenção pela Diretoria para atualização de manuais. Voltamos em breve!",

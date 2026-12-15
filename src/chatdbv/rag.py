@@ -89,6 +89,11 @@ MODELOS_CANDIDATOS = (
     "gemini-3-flash-preview",
 )
 
+RERANK_CANDIDATOS = 20
+RERANK_TRECHO_MAX_CHARS = 600
+RERANK_TIMEOUT_MS = 8_000
+_PREFIXO_NORMA = "[NORMA ATUALIZADORA OFICIAL DSA"
+
 # Teto amplo para acomodar thoughts_token_count + texto visível sem truncar respostas no meio
 MAX_OUTPUT_TOKENS = 4096
 MAX_CARACTERES_PERGUNTA = 1200
@@ -378,6 +383,91 @@ def _nivel_thinking_enum(modelo: str) -> types.ThinkingLevel:
     return types.ThinkingLevel.LOW
 
 
+def reordenar_trechos(
+    client: genai.Client,
+    modelo: str,
+    pergunta: str,
+    candidatos: list[TrechoRecuperado],
+    top_k: int,
+) -> list[TrechoRecuperado]:
+    """Rerank opcional com o Gemini: reordena até RERANK_CANDIDATOS e devolve `top_k`.
+
+    Nunca quebra a resposta: qualquer falha (rede, timeout, JSON inválido) loga `warning` e
+    devolve `candidatos[:top_k]` na ordem original. O modelo só ordena; não descarta nem inventa.
+
+    Regra das normas: trecho de norma atualizadora (OMD/Diretrizes) que estava entre os
+    `top_k` originais nunca sai do resultado; se o rerank o empurrar para fora, ele toma o
+    lugar do último trecho que não seja norma. Sem trechos ou com 1 só, não chama a API.
+    """
+    original = candidatos[:top_k]
+    if len(candidatos) < 2:
+        return original
+    cand = candidatos[:RERANK_CANDIDATOS]
+    schema = {
+        "type": "object",
+        "properties": {
+            "ranking": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "indice": {"type": "integer"},
+                        "relevancia": {"type": "integer"},
+                    },
+                    "required": ["indice", "relevancia"],
+                },
+            }
+        },
+        "required": ["ranking"],
+    }
+    blocos = "\n\n".join(
+        f"[{i}] {t.manual_titulo}, p. {t.pagina}\n{t.texto[:RERANK_TRECHO_MAX_CHARS]}"
+        for i, t in enumerate(cand)
+    )
+    prompt = (
+        "Dê a cada trecho abaixo uma relevância de 0 (irrelevante) a 3 (responde diretamente) "
+        "para a PERGUNTA. Responda só o JSON pedido, com o índice [n] de cada trecho.\n\n"
+        f"PERGUNTA: {pergunta}\n\nTRECHOS:\n{blocos}"
+    )
+    try:
+        resp = client.models.generate_content(
+            model=modelo,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_json_schema=schema,
+                max_output_tokens=1024,
+                temperature=0,
+                http_options=types.HttpOptions(timeout=RERANK_TIMEOUT_MS),
+            ),
+        )
+        import json as _json
+
+        itens = _json.loads(_extrair_texto_chunk(resp))["ranking"]
+        notas: dict[int, int] = {}
+        for it in itens:
+            i, r = it["indice"], it["relevancia"]
+            if isinstance(i, int) and isinstance(r, int) and 0 <= i < len(cand) and i not in notas:
+                notas[i] = r
+        if not notas:
+            raise ValueError("ranking sem índices válidos")
+    except Exception as exc:
+        _log.warning("Rerank falhou; mantendo a ordem original: %s", type(exc).__name__)
+        return original
+
+    # estável: empate (ou índice não citado, nota 0) mantém a ordem da busca
+    ordem = sorted(range(len(cand)), key=lambda i: (-notas.get(i, 0), i))
+    final = [cand[i] for i in ordem[:top_k]]
+    for norma in (t for t in original if t.texto.startswith(_PREFIXO_NORMA)):
+        if norma in final:
+            continue
+        for pos in range(len(final) - 1, -1, -1):
+            if not final[pos].texto.startswith(_PREFIXO_NORMA):
+                final[pos] = norma
+                break
+    return final
+
+
 class MotorRAG:
     def __init__(
         self,
@@ -402,12 +492,17 @@ class MotorRAG:
         consulta_efetiva = construir_consulta_contextual(pergunta, historico_recente)
         # None = embedding indisponível: o repositório faz só busca lexical.
         vetor = self.embedder.consulta(consulta_efetiva)
-        return self.repo.buscar_hibrido(
+        k = top_k or self.cfg.top_k
+        trechos = self.repo.buscar_hibrido(
             vetor_consulta=vetor,
             texto_consulta=consulta_efetiva,
-            top_k=top_k or self.cfg.top_k,
+            top_k=max(k, RERANK_CANDIDATOS) if self.cfg.rerank_ativo else k,
             categoria=categoria,
         )
+        if self.cfg.rerank_ativo:
+            # Lista vazia (zero-token guard) não chama a API: reordenar_trechos devolve como veio.
+            trechos = reordenar_trechos(self.client, self.cfg.modelo_rerank, pergunta, trechos, k)
+        return trechos
 
     def verificar_resposta_zero_token(
         self,
