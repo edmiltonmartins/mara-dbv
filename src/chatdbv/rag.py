@@ -15,6 +15,7 @@ from google import genai
 from google.genai import types
 
 from .config import Config, criar_cliente_genai
+from .busca import aplicar_piso_semantico
 from .db import RepositorioRAG, TrechoRecuperado, extrair_termos_nucleo_consulta
 from .embeddings import Embedder, normalizar_texto_busca
 
@@ -499,6 +500,8 @@ class MotorRAG:
             top_k=max(k, RERANK_CANDIDATOS) if self.cfg.rerank_ativo else k,
             categoria=categoria,
         )
+        if vetor is not None and not getattr(self.embedder, "usando_fallback_local", True):
+            trechos = aplicar_piso_semantico(trechos)
         if self.cfg.rerank_ativo:
             # Lista vazia (zero-token guard) não chama a API: reordenar_trechos devolve como veio.
             trechos = reordenar_trechos(self.client, self.cfg.modelo_rerank, pergunta, trechos, k)

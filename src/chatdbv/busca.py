@@ -115,6 +115,19 @@ def _sobreposicao(anterior: str, seguinte: str, janela: int) -> tuple[int, int] 
     return None
 
 
+# Escala do gemini-embedding-001 (768d), medida com scripts/avaliar_rag.py: perguntas do acervo
+# têm cosseno do 1º trecho de 0,69 a 0,83; fora do escopo, de 0,47 a 0,58. Os limiares de
+# filtrar_trechos_relevantes foram calibrados no vetorizador de hashing e não recusam nada aqui.
+PISO_SIMILARIDADE_GEMINI = 0.62
+
+
+def aplicar_piso_semantico(trechos: list[TrechoRecuperado], piso: float = PISO_SIMILARIDADE_GEMINI) -> list[TrechoRecuperado]:
+    """Sem nenhum trecho semanticamente próximo, a pergunta é fora do escopo (zero-token guard)."""
+    if trechos and max(t.similaridade for t in trechos) < piso:
+        return []
+    return trechos
+
+
 def filtrar_trechos_relevantes(
     candidatos: list[TrechoRecuperado],
     top_k: int = 6,

@@ -37,7 +37,7 @@ def _emb(chave="chave-normal", erro=None):
 
 def test_identidade_por_modo():
     assert _emb()[0].identidade == "gemini-embedding-001@768"
-    assert _emb("AQ.xyz")[0].identidade == "hashing-local@768"
+    assert _emb("AQ.xyz")[0].identidade == "gemini-embedding-001@768"
     assert _emb("")[0].identidade == "hashing-local@768"
 
 
@@ -84,7 +84,7 @@ def test_ingestao_com_erro_de_embedding_nao_indexa(tmp_path):
 
 def test_chave_indexacao_muda_com_versao_e_identidade(monkeypatch):
     a, _ = _emb()
-    b, _ = _emb("AQ.x")
+    b, _ = _emb("")
     k = chave_indexacao("abc", a)
     assert k == f"abc|{ingestao.VERSAO_PIPELINE}|gemini-embedding-001@768"
     assert chave_indexacao("abc", b) != k
@@ -95,7 +95,7 @@ def test_chave_indexacao_muda_com_versao_e_identidade(monkeypatch):
 def test_ingerir_arquivo_usa_chave_combinada(tmp_path):
     arq = tmp_path / "m.md"
     arq.write_text("conteudo", encoding="utf-8")
-    emb, _ = _emb("AQ.x")
+    emb, _ = _emb("")
     repo = MagicMock()
     repo.manual_ja_indexado.return_value = True
     ingerir_arquivo(arq, repo, emb)
@@ -113,3 +113,24 @@ def test_recuperar_repassa_none_ao_repositorio():
     motor = MotorRAG(Config(database_url="", gemini_api_key="k"), repo, embedder=Emb(), client=MagicMock())
     motor.recuperar("qual a cor da classe de amigo?")
     assert repo.buscar_hibrido.call_args.kwargs["vetor_consulta"] is None
+
+
+def _trecho(sim: float):
+    from chatdbv.busca import TrechoRecuperado
+
+    return TrechoRecuperado(chunk_id=1, manual_titulo="M", arquivo="m.md", categoria="GERAL",
+                            pagina=1, texto="t", similaridade=sim, score_rrf=0.05)
+
+
+@pytest.mark.parametrize("fallback, sim, esperado_vazio", [
+    (False, 0.55, True),   # vetor real e longe do acervo: fora do escopo
+    (False, 0.70, False),  # vetor real e próximo: mantém
+    (True, 0.10, False),   # hashing local: a escala é outra, o piso não vale
+])
+def test_recuperar_aplica_piso_so_com_vetor_real(fallback, sim, esperado_vazio):
+    emb = MagicMock(usando_fallback_local=fallback)
+    emb.consulta.return_value = [0.0] * 768
+    repo = MagicMock()
+    repo.buscar_hibrido.return_value = [_trecho(sim)]
+    motor = MotorRAG(Config(database_url="", gemini_api_key="k"), repo, embedder=emb, client=MagicMock())
+    assert (motor.recuperar("pergunta") == []) is esperado_vazio

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 Edmilton Cabral Martins Junior <junior.edmilton@gmail.com>
 
-"""Embeddings via Gemini (gemini-embedding-001, 768 dimensões) com suporte a
-Vertex AI Express Mode (chaves AQ...) e fallback vetorial local quando o endpoint
-de embeddings exigir projeto GCP."""
+"""Embeddings via Gemini (gemini-embedding-001, 768 dimensões). Vetorizador local por
+hashing só sem chave ou no Vertex AI Express (USE_VERTEXAI), cujo endpoint de embeddings
+exige projeto GCP."""
 from __future__ import annotations
 
 import hashlib
@@ -217,9 +217,8 @@ class Embedder:
         self.client = client or criar_cliente_genai(cfg)
         chave = (cfg.gemini_api_key or "").strip()
         # Modo decidido uma única vez: nunca troca de espaço vetorial durante o processo.
-        self.usando_fallback_local = bool(
-            cfg.usa_vertex_express or chave.upper().startswith("AQ.") or not chave
-        )
+        # Chaves "AQ." embutem normalmente pelo endpoint do AI Studio (medido em scripts/avaliar_rag.py).
+        self.usando_fallback_local = bool(cfg.usa_vertex_express or not chave)
 
     @property
     def identidade(self) -> str:

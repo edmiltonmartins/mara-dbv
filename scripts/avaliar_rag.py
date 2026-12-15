@@ -37,6 +37,7 @@ from test_rag_benchmark import CASOS_GOLDEN_BENCHMARK  # noqa: E402  (fonte úni
 
 from chatdbv import config as cfg_mod  # noqa: E402
 from chatdbv.db import PostgresRepositorio  # noqa: E402
+from chatdbv.busca import PISO_SIMILARIDADE_GEMINI, aplicar_piso_semantico  # noqa: E402
 from chatdbv.embeddings import Embedder  # noqa: E402
 from chatdbv.ingestao import ingerir_arquivo  # noqa: E402
 
@@ -53,6 +54,18 @@ FORA_DE_ESCOPO = (
     "explique a fotossíntese em detalhes",
     "quanto é 345 vezes 12?",
     "quem é o presidente dos Estados Unidos?",
+    "qual o resultado do jogo do Flamengo ontem?",
+    "me ajuda a fazer meu dever de matemática sobre frações",
+    "como faço para ganhar dinheiro na internet?",
+    "qual o melhor filme da Marvel?",
+    "escreve uma redação sobre o meio ambiente para a escola",
+    "como funciona a bolsa de valores?",
+    "qual a previsão do tempo para amanhã?",
+    "me conta uma piada",
+    "como se faz um bolo de chocolate sem forno?",
+    "quantos planetas tem o sistema solar?",
+    "qual a idade mínima para tirar carteira de motorista?",
+    "como baixar músicas no celular?",
 )
 
 
@@ -125,17 +138,27 @@ def posicao_do_acerto(trechos, esperados: tuple[str, ...]) -> int | None:
 
 def avaliar(repo: PostgresRepositorio, emb: EmbedderComCache, vetores: dict[str, np.ndarray | None]) -> dict:
     posicoes: list[int | None] = []
+    sims_acervo: list[float] = []
     contextos: list[int] = []
     falhas: list[str] = []
     for pergunta, esperados in CASOS_GOLDEN_BENCHMARK:
-        trechos = repo.buscar_hibrido(vetores[pergunta], pergunta, top_k=TOP_K)
+        brutos = repo.buscar_hibrido(vetores[pergunta], pergunta, top_k=TOP_K)
+        if brutos and vetores[pergunta] is not None:
+            sims_acervo.append(max(t.similaridade for t in brutos))
+        trechos = _buscar(repo, vetores[pergunta], pergunta)
         pos = posicao_do_acerto(trechos, esperados)
         posicoes.append(pos)
         contextos.append(sum(len(t.texto) for t in trechos))
         if pos is None or pos > 3:
             falhas.append(f"{pergunta} (posição {pos})")
     n = len(posicoes)
-    recusadas = sum(1 for q in FORA_DE_ESCOPO if not repo.buscar_hibrido(vetores.get(q), q, top_k=TOP_K))
+    recusadas = 0
+    sims_fora: list[float] = []
+    for q in FORA_DE_ESCOPO:
+        brutos = repo.buscar_hibrido(vetores.get(q), q, top_k=TOP_K)
+        if brutos and vetores.get(q) is not None:
+            sims_fora.append(max(t.similaridade for t in brutos))
+        recusadas += not _buscar(repo, vetores.get(q), q)
     return {
         "top1": sum(1 for p in posicoes if p == 1) / n,
         "top3": sum(1 for p in posicoes if p is not None and p <= 3) / n,
@@ -143,7 +166,14 @@ def avaliar(repo: PostgresRepositorio, emb: EmbedderComCache, vetores: dict[str,
         "contexto_medio": sum(contextos) / n,
         "fora_recusadas": f"{recusadas}/{len(FORA_DE_ESCOPO)}",
         "falhas": falhas,
+        "margem": (min(sims_acervo, default=0.0), max(sims_fora, default=0.0)),
     }
+
+
+def _buscar(repo: PostgresRepositorio, vetor, pergunta: str):
+    """Mesmo caminho do MotorRAG.recuperar: busca híbrida e, com vetor real, o piso semântico."""
+    trechos = repo.buscar_hibrido(vetor, pergunta, top_k=TOP_K)
+    return aplicar_piso_semantico(trechos) if vetor is not None else trechos
 
 
 def main() -> int:
@@ -156,11 +186,6 @@ def main() -> int:
         cfg_mod.ARQUIVO_ENV = Path(args.env)
     cfg = cfg_mod.Config.carregar()
     real = Embedder(cfg)
-    if real.usando_fallback_local and cfg.gemini_api_key and not cfg.usa_vertex_express:
-        # Chaves "AQ." fazem o Embedder de produção cair no hashing local, mas o endpoint do
-        # AI Studio embute normalmente com elas; a avaliação mede o espaço vetorial real.
-        print("Aviso: chave AQ.; forçando gemini-embedding-001 (a produção usaria hashing local).")
-        real.usando_fallback_local = False
     if real.usando_fallback_local:
         print("ERRO: sem GEMINI_API_KEY utilizável; esta avaliação exige embeddings reais.", file=sys.stderr)
         return 1
@@ -201,6 +226,9 @@ def main() -> int:
                     f"[{nome:10}] top-1 {r['top1']:.1%} | top-3 {r['top3']:.1%} | MRR {r['mrr']:.3f} | "
                     f"contexto médio {r['contexto_medio']:.0f} car. | fora de escopo recusadas {r['fora_recusadas']}"
                 )
+                if vs is vetores:
+                    print(f"    cosseno do 1º trecho: acervo >= {r['margem'][0]:.3f} | fora do escopo <= {r['margem'][1]:.3f}"
+                          f" | piso {PISO_SIMILARIDADE_GEMINI}")
                 for f in r["falhas"]:
                     print(f"    falhou: {f}")
         finally:
