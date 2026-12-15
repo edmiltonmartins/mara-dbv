@@ -43,7 +43,7 @@ flowchart LR
         PDF["Motor Editorial PDF (fpdf2)\nProvas, Cadernos e Apostilas"]
     end
 
-    DB[("SQLite + NumPy (Zero-Config)\nou PostgreSQL 17 + pgvector")]
+    DB[("PostgreSQL 17 + pgvector")]
 
     UI <--> SW
     UI <-->|"HTTPS / SSE"| ROUTES
@@ -76,11 +76,11 @@ flowchart LR
 ### Opção B — Ambiente de Desenvolvimento Local (Python + Node.js)
 
 ```bash
-# 1. Backend Python e indexação dos 48 documentos oficiais em SQLite local
+# 1. Backend Python e indexação dos 48 documentos oficiais no PostgreSQL (suba antes: docker compose up -d postgres-dbv)
 python -m venv .venv
 # Linux/macOS: source .venv/bin/activate  |  Windows PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env   # preencha GEMINI_API_KEY no .env
+cp .env.example .env   # preencha GEMINI_API_KEY e DATABASE_URL no .env
 python scripts/ingest.py
 
 # 2. Compilação estática do Aplicativo Web / PWA
