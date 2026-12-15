@@ -207,8 +207,8 @@ def criar_aplicacao(
                         name="mara-rag-sync",
                         daemon=True,
                     ).start()
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger("mara_api").warning("Falha na sincronização inicial do acervo: %s", exc)
         yield
 
     app = FastAPI(
@@ -387,7 +387,8 @@ def criar_aplicacao(
                 }
                 for m in repo.listar_manuais()
             ]
-        except Exception:
+        except Exception as exc:
+            logging.getLogger("mara_api").warning("Falha ao listar manuais da biblioteca: %s", exc)
             manuais = []
         return {"guias": itens, "manuais": manuais}
 
@@ -524,7 +525,6 @@ def criar_aplicacao(
                             pergunta=pergunta_limpa,
                             trechos=trechos,
                             modo_quiz=modo_quiz,
-                            previous_interaction_id=last_inter_id,
                             historico_recente=mensagens_previas,
                         ):
                             if pedaco:
@@ -540,7 +540,6 @@ def criar_aplicacao(
                             pergunta=pergunta_limpa,
                             categoria=categoria,
                             modo_quiz=modo_quiz,
-                            previous_interaction_id=last_inter_id,
                             trechos_pre_recuperados=trechos,
                             historico_recente=mensagens_previas,
                         )
