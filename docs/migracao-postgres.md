@@ -48,6 +48,8 @@ Acrescente o serviço (reaproveita a âncora `x-endurecido`; roda sem root como 
     cpus: 0.5
     env_file:
       - ../mara-dbv/.env.postgres        # POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB
+    environment:
+      - PGDATA=/var/lib/postgresql/data/pgdata   # subpasta: a raiz do volume fica com o dono 999 da imagem
     volumes:
       - mara_pgdata:/var/lib/postgresql/data
       - /etc/passwd:/etc/passwd:ro       # o uid 1001 não existe na imagem; sem isso o initdb aborta
@@ -80,12 +82,9 @@ A soma dos `mem_limit` do compose já passa da RAM da VPS (~954 MB). Antes de su
 
 A imagem oficial roda com `user: 1001:1001` desde que o diretório de dados pertença a esse uid e o `/etc/passwd` do host esteja montado (acima). **Teste primeiro** num ambiente descartável: `docker run --rm --user 1001:1001 -v /etc/passwd:/etc/passwd:ro -v /tmp/pgteste:/var/lib/postgresql/data -e POSTGRES_PASSWORD=x pgvector/pgvector:pg17` (com `/tmp/pgteste` criado e dado ao 1001).
 
-### Volume (nasce de root)
+### Volume
 
-```bash
-docker volume create mara_pgdata   # o nome real leva o prefixo do projeto compose; confira com `docker volume ls`
-docker run --rm -v <nome_real_do_volume>:/d alpine chown -R 1001:1001 /d
-```
+Não precisa de `chown`: na primeira montagem o Docker copia para o volume nomeado o dono (999) e o modo (1777) da pasta da imagem, desfazendo qualquer `chown` anterior. O `initdb` como 1001 não consegue dar `chmod` nessa raiz, mas cria e é dono da subpasta do `PGDATA` acima. (Teste com pasta do host não reproduz isso: use o volume nomeado.)
 
 ### Arquivos de ambiente (nunca no git)
 
