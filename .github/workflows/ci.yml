@@ -13,22 +13,8 @@ jobs:
   backend-tests:
     name: Python API & RAG Tests
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: pgvector/pgvector:pg17
-        env:
-          POSTGRES_USER: dbv
-          POSTGRES_PASSWORD: dbv_teste
-          POSTGRES_DB: chatdbv_teste
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U dbv -d chatdbv_teste"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL_TESTE: postgresql://dbv:dbv_teste@localhost:5432/chatdbv_teste
+    # PostgreSQL + pgvector embutido (pgserver, via requirements-dev.txt): sem DATABASE_URL_TESTE
+    # o conftest sobe um. O service container dependia de pull no Docker Hub, que passou a ser recusado.
     steps:
       - name: Checkout do código
         uses: actions/checkout@v4

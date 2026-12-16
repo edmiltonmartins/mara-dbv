@@ -16,7 +16,7 @@ A Mara passou a usar **somente PostgreSQL 17 + pgvector**. O SQLite (`data/chatd
 
 ## 1. Preparar (no seu computador)
 
-1. Garanta que `develop` com esta mudança passou no CI (o job usa `pgvector/pgvector:pg17`).
+1. Garanta que `develop` com esta mudança passou no CI (os testes usam o PostgreSQL embutido do `pgserver`).
 2. Abra o PR `develop` → `main` do repo `mara-dbv`. **Não faça merge ainda**: merge na `main` dispara o deploy.
 
 ## 2. Backup do SQLite (VPS, antes de tudo)
