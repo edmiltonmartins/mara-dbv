@@ -22,6 +22,7 @@ import type {
   ConversaDetalhe,
   ConversaResumo,
   HealthMetadata,
+  ManualIndexado,
   QuizEstruturado,
   TrechoRecuperado,
 } from "./types";
@@ -356,6 +357,16 @@ export async function baixarPdfGuiaBiblioteca(guiaId: string): Promise<void> {
   await dispararDownloadBlob(blob, `guia_mara_${guiaId}.pdf`);
 }
 
+export async function baixarManualCompleto(manual: ManualIndexado): Promise<void> {
+  const resp = await fetch(resolverUrlApi(`/api/manuais/${manual.id}/download`), {
+    credentials: "include",
+    headers: cabecalhosPadrao(),
+  });
+  if (!resp.ok) throw new Error(await extrairErroHttp(resp));
+  const blob = await resp.blob();
+  await dispararDownloadBlob(blob, `${manual.arquivo.replace(/\.[^.]+$/, "")}.pdf`);
+}
+
 function blobParaBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -399,12 +410,23 @@ export async function enviarFeedback(params: {
   pergunta: string;
   resposta: string;
   positivo: boolean;
+  trechos?: TrechoRecuperado[];
 }): Promise<void> {
+  const { trechos, ...resto } = params;
   await fetch(resolverUrlApi("/api/feedback"), {
     method: "POST",
     credentials: "include",
     headers: cabecalhosPadrao({ "Content-Type": "application/json" }),
-    body: JSON.stringify(params),
+    body: JSON.stringify({
+      ...resto,
+      // só o que identifica o trecho (sem o texto): o servidor limita a 12 itens
+      trechos: (trechos ?? []).slice(0, 12).map((t) => ({
+        chunk_id: t.chunk_id,
+        manual: t.manual_titulo.slice(0, 160),
+        pagina: t.pagina,
+        score: t.score_rrf,
+      })),
+    }),
   });
 }
 

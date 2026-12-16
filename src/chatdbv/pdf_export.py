@@ -390,6 +390,8 @@ def _renderizar_tabela_markdown(pdf: MaraPDF, linhas_brutas_tabela: list[str]) -
     pdf.set_text_color(*COR_TINTA_CORPO)
     pdf.set_draw_color(*COR_HAIRLINE)
     pdf.set_line_width(0.22)
+    # fpdf2 2.9 pinta as linhas listradas com a cor de preenchimento corrente (barra/marcador anterior)
+    pdf.set_fill_color(*COR_SUPERFICIE)
 
     estilo_cabecalho = FontFace(
         emphasis="BOLD",
@@ -771,11 +773,14 @@ def gerar_pdf_guia_biblioteca(
     resumo_md: str,
     nome_clube: str = "Clube de Desbravadores (DSA)",
     logo_relativo: str | None = None,
+    rotulo_tipo: str = "GUIA DE REFERÊNCIA RÁPIDA",
+    subtitulo_doc: str = "Guia Rápido Oficial da Biblioteca",
 ) -> bytes:
-    """Gera apostila/guia rápido editorial em PDF a partir de um item da Biblioteca."""
+    """Gera apostila/guia rápido editorial em PDF a partir de um item da Biblioteca
+    (ou de um manual Markdown completo, trocando rótulo e subtítulo do documento)."""
     pdf = MaraPDF(
         nome_clube=nome_clube,
-        subtitulo_doc="Guia Rápido Oficial da Biblioteca",
+        subtitulo_doc=subtitulo_doc,
         tag_direita=badge or "BIBLIOTECA DSA",
     )
     pdf.add_page()
@@ -813,7 +818,7 @@ def gerar_pdf_guia_biblioteca(
     pdf.cell(
         larg_titulo,
         4.5,
-        sanitizar_texto_pdf(f"GUIA DE REFERÊNCIA RÁPIDA  |  {badge.upper()}", False),
+        sanitizar_texto_pdf(f"{rotulo_tipo}  |  {badge.upper()}", False),
         new_x="LMARGIN",
         new_y="NEXT",
     )

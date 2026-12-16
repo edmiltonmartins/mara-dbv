@@ -6,6 +6,7 @@ precedência normativa de OMDs (Orientações do Ministério de Desbravadores) e
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,6 +45,14 @@ class ResultadoIngestao:
     paginas: int
     chunks: int
     ignorado_por_cache: bool
+
+
+VERSAO_PIPELINE = "2026.12.2"  # incrementar ao mudar chunking, selo ou extração
+
+
+def chave_indexacao(sha_arquivo: str, embedder: Embedder) -> str:
+    """Valor gravado/comparado como "sha256": muda se o arquivo, o pipeline ou o modelo mudarem."""
+    return f"{sha_arquivo}|{VERSAO_PIPELINE}|{embedder.identidade}"
 
 
 def calcular_sha256(caminho: Path) -> str:
@@ -165,7 +174,7 @@ def ingerir_arquivo(
     titulo: str | None = None,
     forcar: bool = False,
 ) -> ResultadoIngestao:
-    sha = calcular_sha256(caminho)
+    sha = chave_indexacao(calcular_sha256(caminho), embedder)
     nome_relativo = caminho.name
     cat = categoria if categoria in CATEGORIAS_VALIDAS else inferir_categoria(nome_relativo)
     tit = titulo or formatar_titulo(caminho)
@@ -229,5 +238,9 @@ def ingerir_pasta(
     )
     resultados: list[ResultadoIngestao] = []
     for arq in arquivos:
-        resultados.append(ingerir_arquivo(arq, repo, embedder, forcar=forcar))
+        try:
+            resultados.append(ingerir_arquivo(arq, repo, embedder, forcar=forcar))
+        except Exception as exc:
+            # um manual com falha não impede os demais; ele é tentado de novo na próxima subida
+            logging.getLogger(__name__).warning("Falha ao indexar %s: %s", arq.name, exc)
     return resultados

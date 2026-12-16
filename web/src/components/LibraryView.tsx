@@ -4,10 +4,19 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { IconChat, IconDownload, IconOffline, IconQuiz } from "./Icons";
+import { IconChat, IconChevronDown, IconDownload, IconOffline, IconQuiz } from "./Icons";
 import { MarkdownContent } from "./MarkdownContent";
-import { baixarPdfGuiaBiblioteca, buscarBiblioteca, resolverUrlApi } from "@/lib/api";
+import {
+  baixarManualCompleto,
+  baixarPdfGuiaBiblioteca,
+  buscarBiblioteca,
+  resolverUrlApi,
+} from "@/lib/api";
 import type { BibliotecaPayload, CategoriaItem, GuiaBiblioteca } from "@/lib/types";
+
+const semAcentos = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+type StatusDownload = "baixando" | "ok" | "erro";
 
 interface LibraryViewProps {
   categorias: CategoriaItem[];
@@ -27,6 +36,9 @@ export function LibraryView({
   const [filtroCat, setFiltroCat] = useState<string>("TODAS");
   const [guiaExpandidoId, setGuiaExpandidoId] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [buscaManual, setBuscaManual] = useState("");
+  // Status de download por item ("guia_<id>" / "manual_<id>"), mostrado junto ao botão
+  const [downloads, setDownloads] = useState<Record<string, StatusDownload>>({});
 
   useEffect(() => {
     let cancelado = false;
@@ -40,7 +52,7 @@ export function LibraryView({
       })
       .catch((e) => {
         if (!cancelado) {
-          setErro(e instanceof Error ? e.message : "Erro ao carregar biblioteca.");
+          setErro(e instanceof Error ? e.message : "Não deu para carregar a biblioteca.");
         }
       });
     return () => {
@@ -48,30 +60,50 @@ export function LibraryView({
     };
   }, [online]);
 
+  const carregando = dados === null && !erro;
+
   const guiasFiltrados = (dados?.guias || []).filter(
     (g) => filtroCat === "TODAS" || g.categoria === filtroCat,
   );
 
+  // Com termo digitado, a busca de manuais ignora a categoria: quem digita quer achar
+  // aquele manual, esteja onde estiver. Sem termo, a lista segue o filtro de categoria.
+  const termoBusca = semAcentos(buscaManual.trim());
+  const manuaisFiltrados = (dados?.manuais || []).filter((m) =>
+    termoBusca
+      ? semAcentos(`${m.titulo} ${m.arquivo}`).includes(termoBusca)
+      : filtroCat === "TODAS" || m.categoria === filtroCat,
+  );
+
+  async function baixar(chave: string, acao: () => Promise<void>) {
+    if (downloads[chave] === "baixando") return;
+    setDownloads((p) => ({ ...p, [chave]: "baixando" }));
+    try {
+      await acao();
+      setDownloads((p) => ({ ...p, [chave]: "ok" }));
+    } catch {
+      setDownloads((p) => ({ ...p, [chave]: "erro" }));
+    }
+  }
+
+  function notaDownload(chave: string) {
+    const st = downloads[chave];
+    return (
+      <span role="status" className={`action-note ${st === "erro" ? "is-error" : ""}`}>
+        {st === "ok" ? "Baixado" : st === "erro" ? "Sem conexão. Tente de novo." : ""}
+      </span>
+    );
+  }
+
+  const totalManuais = manuaisFiltrados.length;
+
   return (
-    <div className="page-container">
+    <main className="page-container">
       <header className="page-header">
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <span className="eyebrow-mono">Acervo Oficial · Divisão Sul-Americana</span>
           {(usandoCacheOffline || !online) && (
-            <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
-                padding: "2px 9px",
-                borderRadius: "var(--r-pill)",
-                background: "var(--p-warn-bg)",
-                color: "var(--p-warn)",
-                fontFamily: "var(--font-mono)",
-                fontSize: "0.7rem",
-                fontWeight: 600,
-              }}
-            >
+            <span className="badge-offline">
               <IconOffline size={12} />
               <span>Modo Acampamento (Cache Local)</span>
             </span>
@@ -84,17 +116,12 @@ export function LibraryView({
         </p>
       </header>
 
-      <div
-        className="filter-pills-scroller"
-        role="tablist"
-        aria-label="Filtrar guias por categoria"
-      >
+      <div className="filter-pills-scroller" role="group" aria-label="Filtrar por categoria">
         {categorias.map((cat) => (
           <button
             key={cat.id}
             type="button"
-            role="tab"
-            aria-selected={filtroCat === cat.id}
+            aria-pressed={filtroCat === cat.id}
             onClick={() => setFiltroCat(cat.id)}
             className={`filter-pill ${filtroCat === cat.id ? "is-active" : ""}`}
           >
@@ -104,14 +131,30 @@ export function LibraryView({
       </div>
 
       {erro && (
-        <div className="form-panel" style={{ borderColor: "var(--p-danger)", color: "var(--p-danger)" }}>
+        <div role="alert" className="alert alert--error">
           {erro}
         </div>
       )}
 
-      <section aria-label="Guias rápidos oficiais" className="library-grid">
+      <section
+        aria-label="Guias rápidos oficiais"
+        aria-busy={carregando}
+        className="library-grid"
+      >
+        {carregando && <p className="empty-note">Carregando biblioteca…</p>}
+
+        {dados && guiasFiltrados.length === 0 && (
+          <div className="empty-note">
+            <p style={{ margin: "0 0 8px" }}>Ainda não há guias nesta categoria.</p>
+            <button type="button" className="link-btn" onClick={() => setFiltroCat("TODAS")}>
+              Ver todas as categorias
+            </button>
+          </div>
+        )}
+
         {guiasFiltrados.map((guia) => {
           const expandido = guiaExpandidoId === guia.id;
+          const chavePdf = `guia_${guia.id}`;
           return (
             <article key={guia.id} className="library-card">
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -148,44 +191,23 @@ export function LibraryView({
                     type="button"
                     aria-expanded={expandido}
                     onClick={() => setGuiaExpandidoId(expandido ? null : guia.id)}
-                    style={{
-                      border: 0,
-                      background: "transparent",
-                      padding: "4px 0",
-                      color: "var(--p-action)",
-                      fontSize: "0.83rem",
-                      fontWeight: 600,
-                    }}
+                    className="link-btn"
                   >
-                    {expandido ? "Ocultar resumo de bolso ↑" : "Ler resumo de bolso (offline) ↓"}
+                    <span>
+                      {expandido ? "Ocultar resumo de bolso" : "Ler resumo de bolso (offline)"}
+                    </span>
+                    <IconChevronDown size={14} />
                   </button>
 
                   {expandido && (
-                    <div
-                      style={{
-                        marginTop: 8,
-                        padding: "14px 16px",
-                        borderRadius: "var(--r-sm)",
-                        background: "var(--p-surface)",
-                        border: "1px solid var(--hairline)",
-                      }}
-                    >
+                    <div className="pocket-summary">
                       <MarkdownContent content={guia.resumo_markdown} />
                     </div>
                   )}
                 </div>
               </div>
 
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 8,
-                  paddingTop: 12,
-                  borderTop: "1px solid var(--hairline)",
-                }}
-              >
+              <div className="card-actions">
                 <button
                   type="button"
                   disabled={!online}
@@ -206,26 +228,109 @@ export function LibraryView({
                   <span>Simulado</span>
                 </button>
 
-                {online && (
+                <div className="action-cluster">
+                  {notaDownload(chavePdf)}
                   <button
                     type="button"
-                    onClick={() => {
-                      baixarPdfGuiaBiblioteca(guia.id).catch((e) =>
-                        setErro(e instanceof Error ? e.message : "Falha ao exportar PDF do guia."),
-                      );
-                    }}
+                    disabled={!online}
+                    aria-disabled={downloads[chavePdf] === "baixando" ? "true" : undefined}
+                    onClick={() => baixar(chavePdf, () => baixarPdfGuiaBiblioteca(guia.id))}
                     className="btn-base btn-primary"
-                    style={{ marginInlineStart: "auto" }}
                   >
                     <IconDownload size={14} />
-                    <span>Guia PDF</span>
+                    <span>{downloads[chavePdf] === "baixando" ? "Baixando…" : "Guia PDF"}</span>
                   </button>
-                )}
+                </div>
               </div>
             </article>
           );
         })}
       </section>
-    </div>
+
+      <section
+        aria-labelledby="titulo-manuais-completos"
+        aria-busy={carregando}
+        className="form-panel"
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <h2 id="titulo-manuais-completos" style={{ fontSize: "1.08rem" }}>
+            Manuais completos
+          </h2>
+          <p style={{ margin: 0, color: "var(--p-muted)", fontSize: "0.86rem" }}>
+            Todos os documentos que a Mara consulta. PDFs oficiais são baixados no original;
+            textos transcritos são entregues em PDF.
+          </p>
+        </div>
+
+        <div className="field-group">
+          <label htmlFor="busca-manual" className="field-label">
+            Buscar manual
+          </label>
+          <input
+            id="busca-manual"
+            type="search"
+            value={buscaManual}
+            onChange={(e) => setBuscaManual(e.target.value)}
+            placeholder="Ex.: uniformes, OMD 021, Líder JA"
+            enterKeyHint="search"
+            autoComplete="off"
+            spellCheck={false}
+            aria-describedby="busca-manual-dica"
+            className="field-input"
+          />
+          <p id="busca-manual-dica" role="status" className="field-hint" style={{ margin: 0 }}>
+            {carregando
+              ? ""
+              : `${totalManuais} ${totalManuais === 1 ? "manual" : "manuais"}${
+                  termoBusca && filtroCat !== "TODAS" ? " · a busca procura em todas as categorias" : ""
+                }`}
+          </p>
+        </div>
+
+        {carregando ? (
+          <p className="empty-note">Carregando biblioteca…</p>
+        ) : totalManuais === 0 ? (
+          <p className="empty-note">
+            {(dados?.manuais || []).length === 0
+              ? "A lista de manuais aparece quando a Mara está online."
+              : termoBusca
+                ? "Nenhum manual com esse nome. Tente outra palavra."
+                : "Nenhum manual nesta categoria."}
+          </p>
+        ) : (
+          <ul className="manual-list">
+            {manuaisFiltrados.map((m) => {
+              const chave = `manual_${m.id}`;
+              const baixando = downloads[chave] === "baixando";
+              return (
+                <li key={m.id} className="manual-row">
+                  <div className="manual-row-text">
+                    <span className="manual-row-title">{m.titulo}</span>
+                    <span className="manual-row-meta">
+                      {m.categoria_rotulo || m.categoria} · {m.paginas}{" "}
+                      {m.paginas === 1 ? "pág." : "págs."}
+                    </span>
+                  </div>
+                  <div className="action-cluster">
+                    {notaDownload(chave)}
+                    <button
+                      type="button"
+                      disabled={!online}
+                      aria-disabled={baixando ? "true" : undefined}
+                      onClick={() => baixar(chave, () => baixarManualCompleto(m))}
+                      aria-label={`Baixar manual completo ${m.titulo}`}
+                      className="btn-base"
+                    >
+                      <IconDownload size={14} />
+                      <span>{baixando ? "Baixando…" : "Baixar"}</span>
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </main>
   );
 }

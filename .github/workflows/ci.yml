@@ -13,6 +13,8 @@ jobs:
   backend-tests:
     name: Python API & RAG Tests
     runs-on: ubuntu-latest
+    # PostgreSQL + pgvector embutido (pgserver, via requirements-dev.txt): sem DATABASE_URL_TESTE
+    # o conftest sobe um. O service container dependia de pull no Docker Hub, que passou a ser recusado.
     steps:
       - name: Checkout do código
         uses: actions/checkout@v4
@@ -26,7 +28,7 @@ jobs:
       - name: Instalar dependências Python
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
 
       - name: Executar suíte Pytest
         run: pytest -v

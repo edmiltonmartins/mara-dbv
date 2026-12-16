@@ -15,7 +15,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 
 from chatdbv.config import Config
-from chatdbv.db import SqliteRepositorio, TrechoRecuperado
+from chatdbv.db import TrechoRecuperado
 from chatdbv.rag import RespostaRAG, quiz_estruturado_para_markdown, verificar_resposta_zero_token
 from mara_api.main import criar_aplicacao
 
@@ -105,9 +105,7 @@ class FakeMotorAPI:
         return dados, md, [self._trecho_padrao]
 
 
-def _criar_client_teste(tmp_path: Path) -> TestClient:
-    repo = SqliteRepositorio(tmp_path / "api_test.sqlite")
-    repo.inicializar_esquema()
+def _criar_client_teste(repo) -> TestClient:
     cfg = Config(
         database_url="",
         gemini_api_key="AIzaFakeKeyForTesting123456",
@@ -119,8 +117,8 @@ def _criar_client_teste(tmp_path: Path) -> TestClient:
     return TestClient(app)
 
 
-def test_health_emblems_e_biblioteca(tmp_path: Path) -> None:
-    client = _criar_client_teste(tmp_path)
+def test_health_emblems_e_biblioteca(repo) -> None:
+    client = _criar_client_teste(repo)
 
     r_health = client.get("/api/health", headers={"X-Device-Id": "dbv_dispositivo_01"})
     assert r_health.status_code == 200
@@ -144,8 +142,8 @@ def test_health_emblems_e_biblioteca(tmp_path: Path) -> None:
     assert r_pdf_guia.content.startswith(b"%PDF-")
 
 
-def test_chat_sse_persistencia_e_rate_limit(tmp_path: Path) -> None:
-    client = _criar_client_teste(tmp_path)
+def test_chat_sse_persistencia_e_rate_limit(repo) -> None:
+    client = _criar_client_teste(repo)
     headers = {"X-Device-Id": "dbv_dispositivo_sse01"}
 
     r_sse = client.post(
@@ -191,8 +189,8 @@ def test_chat_sse_persistencia_e_rate_limit(tmp_path: Path) -> None:
     assert r_pdf_conv.content.startswith(b"%PDF-")
 
 
-def test_quiz_interativo_estruturado_e_reidratacao(tmp_path: Path) -> None:
-    client = _criar_client_teste(tmp_path)
+def test_quiz_interativo_estruturado_e_reidratacao(repo) -> None:
+    client = _criar_client_teste(repo)
     headers = {"X-Device-Id": "dbv_quiz_tester_01"}
 
     r_quiz = client.post(
@@ -226,8 +224,8 @@ def test_quiz_interativo_estruturado_e_reidratacao(tmp_path: Path) -> None:
     assert client.get("/api/conversations", headers=headers).json() == []
 
 
-def test_autenticacao_e_painel_diretoria(tmp_path: Path) -> None:
-    client = _criar_client_teste(tmp_path)
+def test_autenticacao_e_painel_diretoria(repo) -> None:
+    client = _criar_client_teste(repo)
 
     # Sem login deve bloquear com 401
     assert client.get("/api/admin/dashboard").status_code == 401
@@ -256,8 +254,8 @@ def test_autenticacao_e_painel_diretoria(tmp_path: Path) -> None:
     assert client.get("/api/admin/dashboard").status_code == 401
 
 
-def test_servir_pwa_estatico_manifest_e_service_worker(tmp_path: Path) -> None:
-    client = _criar_client_teste(tmp_path)
+def test_servir_pwa_estatico_manifest_e_service_worker(repo) -> None:
+    client = _criar_client_teste(repo)
     pasta_out = RAIZ / "web" / "out"
     if not (pasta_out / "index.html").exists():
         return
@@ -275,3 +273,70 @@ def test_servir_pwa_estatico_manifest_e_service_worker(tmp_path: Path) -> None:
     r_sw = client.get("/sw.js")
     assert r_sw.status_code == 200
     assert r_sw.headers.get("service-worker-allowed") == "/"
+
+
+def test_download_manual_completo_pdf_markdown_e_traversal(repo) -> None:
+    ids = {
+        arq: repo.salvar_manual_com_chunks(
+            titulo=arq, arquivo=arq, categoria="CLASSES", sha256="x", paginas=1, chunks=[], vetores=[]
+        )
+        for arq in ("omd_002_cartao_de_lideranca.pdf", "cartao_lider_ja_ministerio_jovem_2025.md", "../../.env")
+    }
+    cfg = Config(database_url="", gemini_api_key="AIzaFake", admin_password="x", nome_clube="Teste")
+    client = TestClient(criar_aplicacao(repo_override=repo, motor_override=FakeMotorAPI(), cfg_override=cfg))
+
+    r_pdf = client.get(f"/api/manuais/{ids['omd_002_cartao_de_lideranca.pdf']}/download")
+    assert r_pdf.status_code == 200
+    assert r_pdf.content == (RAIZ / "data" / "manuais" / "omd_002_cartao_de_lideranca.pdf").read_bytes()
+
+    r_md = client.get(f"/api/manuais/{ids['cartao_lider_ja_ministerio_jovem_2025.md']}/download")
+    assert r_md.status_code == 200
+    assert r_md.headers["content-type"] == "application/pdf"
+    assert r_md.content.startswith(b"%PDF")
+    assert 'filename="cartao_lider_ja_ministerio_jovem_2025.pdf"' in r_md.headers["content-disposition"]
+
+    assert client.get(f"/api/manuais/{ids['../../.env']}/download").status_code == 404
+    assert client.get("/api/manuais/99999/download").status_code == 404
+
+
+def test_painel_admin_nao_expoe_nem_altera_database_url(repo, monkeypatch) -> None:
+    import mara_api.main as api_main
+
+    gravado: dict[str, str] = {}
+    monkeypatch.setattr(api_main, "salvar_configuracoes_no_env", gravado.update)
+    cfg = Config(
+        database_url="postgresql://mara:senha-secreta@mara-db:5432/mara",
+        gemini_api_key="AIzaFake",
+        admin_password="senha_diretoria_segura",
+    )
+    client = TestClient(criar_aplicacao(repo_override=repo, motor_override=FakeMotorAPI(), cfg_override=cfg))
+    assert client.post("/api/admin/login", json={"senha": "senha_diretoria_segura"}).status_code == 200
+
+    url_painel = client.get("/api/admin/dashboard").json()["config"]["database_url"]
+    assert "senha-secreta" not in url_painel
+    assert url_painel == "postgresql://mara:***@mara-db:5432/mara"
+
+    r_put = client.put("/api/admin/config", json={"database_url": url_painel, "nome_clube": "Clube Novo"})
+    assert r_put.status_code == 200
+    assert "DATABASE_URL" not in gravado
+    assert gravado["NOME_CLUBE"] == "Clube Novo"
+
+
+def test_feedback_grava_trechos_e_valida_entrada(repo) -> None:
+    client = _criar_client_teste(repo)
+    base = {"pergunta": "Onde fica o D1?", "resposta": "Na manga.", "positivo": False}
+    trecho = {"chunk_id": 7, "manual": "Uniformes", "pagina": 12, "score": 0.03, "texto": "ignorado"}
+
+    assert client.post("/api/feedback", json={**base, "trechos": [trecho]}).status_code == 200
+    assert client.post("/api/feedback", json=base).status_code == 200  # sem trechos continua valendo
+
+    # entrada pública: limites de quantidade, tamanho e tipo
+    assert client.post("/api/feedback", json={**base, "trechos": [trecho] * 13}).status_code == 422
+    assert client.post("/api/feedback", json={**base, "trechos": [{**trecho, "manual": "x" * 161}]}).status_code == 422
+    assert client.post("/api/feedback", json={**base, "trechos": [{**trecho, "pagina": "abc"}]}).status_code == 422
+
+    client.post("/api/admin/login", json={"senha": "senha_diretoria_segura"})
+    fbs = client.get("/api/admin/dashboard").json()["feedbacks"]
+    com = next(f for f in fbs if f["trechos"])
+    assert com["trechos"] == [{"chunk_id": 7, "manual": "Uniformes", "pagina": 12, "score": 0.03}]
+    assert any(f["trechos"] == [] for f in fbs)

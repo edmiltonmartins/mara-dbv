@@ -15,13 +15,14 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import psycopg
 import pytest
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 
 from chatdbv.db import (
-    SqliteRepositorio,
+    PostgresRepositorio,
     _indexar_documento_lexical,
     extrair_termos_nucleo_consulta,
 )
@@ -31,6 +32,8 @@ from chatdbv.ingestao import ingerir_arquivo
 
 class HashingOfflineEmbedder:
     """Usa o vetorizador local 768d real da Mara sem depender de rede ou chave de API."""
+
+    identidade = "teste@768"
 
     def documentos(self, textos: list[str]) -> list[np.ndarray]:
         return [_vetor_hashing_local(t, 768) for t in textos]
@@ -83,15 +86,18 @@ CASOS_GOLDEN_BENCHMARK: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("qual a idade mínima para ser diretor de clube e conselheiro segundo a OMD 011?", ("18 anos", "16 anos")),
     ("o clube de desbravadores pode participar de desfile cívico no sábado?", ("sábado", "desfiles cívicos")),
     ("como funciona o uniforme especial de casamento para líderes na OMD 009?", ("blazer branco", "gravata preta")),
+    # 36-37: níveis de liderança (cartão Líder / Líder máster)
+    ("qual livro o candidato a líder máster deve ler?", ("ciência do bom viver",)),
+    ("quantos anos completos o candidato a líder máster precisa ter para iniciar a classe?", ("18 anos completos para iniciar",)),
 )
 
 
 @pytest.fixture(scope="module")
-def repo_acervo_benchmark(tmp_path_factory: pytest.TempPathFactory) -> tuple[SqliteRepositorio, HashingOfflineEmbedder]:
+def repo_acervo_benchmark(_esquema_pronto: str) -> tuple[PostgresRepositorio, HashingOfflineEmbedder]:
     """Indexa todos os manuais Markdown e OMDs oficiais num banco isolado para validação rápida em CI."""
-    pasta_tmp = tmp_path_factory.mktemp("mara_golden_rag")
-    repo = SqliteRepositorio(pasta_tmp / "golden.sqlite")
-    repo.inicializar_esquema()
+    with psycopg.connect(_esquema_pronto, autocommit=True) as conn:
+        conn.execute("TRUNCATE feedback, conversas, chunks, manuais RESTART IDENTITY CASCADE")
+    repo = PostgresRepositorio(_esquema_pronto)
     embedder = HashingOfflineEmbedder()
 
     manuais_dir = RAIZ / "data" / "manuais"
@@ -134,7 +140,7 @@ def test_preservacao_substantivo_no_e_nos_sem_colidir_com_preposicao() -> None:
     ids=[f"Q{i + 1:02d}" for i in range(len(CASOS_GOLDEN_BENCHMARK))],
 )
 def test_golden_benchmark_top3_assertividade_dsa(
-    repo_acervo_benchmark: tuple[SqliteRepositorio, HashingOfflineEmbedder],
+    repo_acervo_benchmark: tuple[PostgresRepositorio, HashingOfflineEmbedder],
     pergunta: str,
     esperados: tuple[str, ...],
 ) -> None:

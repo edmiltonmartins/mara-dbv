@@ -5,6 +5,7 @@
 quanto com Google Cloud Vertex AI Express Mode (chaves AQ...)."""
 from __future__ import annotations
 
+import logging
 import re
 import time
 from collections.abc import Iterator
@@ -14,8 +15,11 @@ from google import genai
 from google.genai import types
 
 from .config import Config, criar_cliente_genai
-from .db import RepositorioRAG, TrechoRecuperado
-from .embeddings import Embedder
+from .busca import aplicar_piso_semantico
+from .db import RepositorioRAG, TrechoRecuperado, extrair_termos_nucleo_consulta
+from .embeddings import Embedder, normalizar_texto_busca
+
+_log = logging.getLogger("chatdbv.rag")
 
 INSTRUCAO_SISTEMA_DBV = """Você é a **Mara** (nome inspirado na saudação *Maranata*), a instrutora e assistente de Inteligência Artificial oficial de apoio ao Clube de Desbravadores na Divisão Sul-Americana (DSA / Brasil).
 Seu objetivo é responder dúvidas de desbravadores, conselheiros, instrutores e diretores com base ESTRITA nos manuais e documentos oficiais fornecidos no bloco CONTEXTO DOS MANUAIS.
@@ -85,6 +89,11 @@ MODELOS_CANDIDATOS = (
     "gemini-3.1-flash-lite",
     "gemini-3-flash-preview",
 )
+
+RERANK_CANDIDATOS = 20
+RERANK_TRECHO_MAX_CHARS = 600
+RERANK_TIMEOUT_MS = 8_000
+_PREFIXO_NORMA = "[NORMA ATUALIZADORA OFICIAL DSA"
 
 # Teto amplo para acomodar thoughts_token_count + texto visível sem truncar respostas no meio
 MAX_OUTPUT_TOKENS = 4096
@@ -315,6 +324,13 @@ def _extrair_texto_chunk(chunk: object) -> str:
         return ""
 
 
+_GATILHOS_CONTINUACAO = {
+    "entao", "completa", "completo", "toda", "todo", "sugestao", "frase", "responder",
+    "responde", "resposta", "ele", "ela", "eles", "elas", "isso", "essa", "esse", "essas",
+    "esses", "correta", "correto", "mesmo", "tambem", "alem", "depois", "antes",
+}
+
+
 def construir_consulta_contextual(
     pergunta: str,
     historico_recente: list[dict] | None = None,
@@ -334,17 +350,14 @@ def construir_consulta_contextual(
     if not previas_user:
         return limpa
 
-    palavras_atuais = re.findall(r"[a-zA-Zà-úÀ-Ú0-9]{3,}", limpa.lower())
-    gatilhos_continuacao = {
-        "entao", "então", "completa", "completo", "toda", "todo", "sugestao", "sugestão",
-        "frase", "responder", "responde", "resposta", "ele", "ela", "isso", "essa", "esse",
-        "correta", "correto", "mesmo", "tambem", "também", "alem", "além", "depois", "antes",
-    }
-    eh_curta_ou_anaforica = (
-        len(palavras_atuais) <= 9
-        or any(p in gatilhos_continuacao for p in palavras_atuais)
-    )
-    if not eh_curta_ou_anaforica:
+    norm = normalizar_texto_busca(limpa)
+    palavras = set(re.findall(r"[a-z0-9]+", norm))
+    # Só ancora com sinal de continuação: termo anafórico/gatilho ou ≤1 termo de conteúdo.
+    # Perguntas curtas com assunto próprio (ex.: "qual a cor do amigo?") não herdam o tema anterior.
+    if not (
+        palavras & _GATILHOS_CONTINUACAO
+        or len(extrair_termos_nucleo_consulta(norm)) <= 1
+    ):
         return limpa
 
     contexto_topico = " ".join(previas_user[-2:])[:360]
@@ -371,6 +384,91 @@ def _nivel_thinking_enum(modelo: str) -> types.ThinkingLevel:
     return types.ThinkingLevel.LOW
 
 
+def reordenar_trechos(
+    client: genai.Client,
+    modelo: str,
+    pergunta: str,
+    candidatos: list[TrechoRecuperado],
+    top_k: int,
+) -> list[TrechoRecuperado]:
+    """Rerank opcional com o Gemini: reordena até RERANK_CANDIDATOS e devolve `top_k`.
+
+    Nunca quebra a resposta: qualquer falha (rede, timeout, JSON inválido) loga `warning` e
+    devolve `candidatos[:top_k]` na ordem original. O modelo só ordena; não descarta nem inventa.
+
+    Regra das normas: trecho de norma atualizadora (OMD/Diretrizes) que estava entre os
+    `top_k` originais nunca sai do resultado; se o rerank o empurrar para fora, ele toma o
+    lugar do último trecho que não seja norma. Sem trechos ou com 1 só, não chama a API.
+    """
+    original = candidatos[:top_k]
+    if len(candidatos) < 2:
+        return original
+    cand = candidatos[:RERANK_CANDIDATOS]
+    schema = {
+        "type": "object",
+        "properties": {
+            "ranking": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "indice": {"type": "integer"},
+                        "relevancia": {"type": "integer"},
+                    },
+                    "required": ["indice", "relevancia"],
+                },
+            }
+        },
+        "required": ["ranking"],
+    }
+    blocos = "\n\n".join(
+        f"[{i}] {t.manual_titulo}, p. {t.pagina}\n{t.texto[:RERANK_TRECHO_MAX_CHARS]}"
+        for i, t in enumerate(cand)
+    )
+    prompt = (
+        "Dê a cada trecho abaixo uma relevância de 0 (irrelevante) a 3 (responde diretamente) "
+        "para a PERGUNTA. Responda só o JSON pedido, com o índice [n] de cada trecho.\n\n"
+        f"PERGUNTA: {pergunta}\n\nTRECHOS:\n{blocos}"
+    )
+    try:
+        resp = client.models.generate_content(
+            model=modelo,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_json_schema=schema,
+                max_output_tokens=1024,
+                temperature=0,
+                http_options=types.HttpOptions(timeout=RERANK_TIMEOUT_MS),
+            ),
+        )
+        import json as _json
+
+        itens = _json.loads(_extrair_texto_chunk(resp))["ranking"]
+        notas: dict[int, int] = {}
+        for it in itens:
+            i, r = it["indice"], it["relevancia"]
+            if isinstance(i, int) and isinstance(r, int) and 0 <= i < len(cand) and i not in notas:
+                notas[i] = r
+        if not notas:
+            raise ValueError("ranking sem índices válidos")
+    except Exception as exc:
+        _log.warning("Rerank falhou; mantendo a ordem original: %s", type(exc).__name__)
+        return original
+
+    # estável: empate (ou índice não citado, nota 0) mantém a ordem da busca
+    ordem = sorted(range(len(cand)), key=lambda i: (-notas.get(i, 0), i))
+    final = [cand[i] for i in ordem[:top_k]]
+    for norma in (t for t in original if t.texto.startswith(_PREFIXO_NORMA)):
+        if norma in final:
+            continue
+        for pos in range(len(final) - 1, -1, -1):
+            if not final[pos].texto.startswith(_PREFIXO_NORMA):
+                final[pos] = norma
+                break
+    return final
+
+
 class MotorRAG:
     def __init__(
         self,
@@ -393,13 +491,21 @@ class MotorRAG:
         historico_recente: list[dict] | None = None,
     ) -> list[TrechoRecuperado]:
         consulta_efetiva = construir_consulta_contextual(pergunta, historico_recente)
+        # None = embedding indisponível: o repositório faz só busca lexical.
         vetor = self.embedder.consulta(consulta_efetiva)
-        return self.repo.buscar_hibrido(
+        k = top_k or self.cfg.top_k
+        trechos = self.repo.buscar_hibrido(
             vetor_consulta=vetor,
             texto_consulta=consulta_efetiva,
-            top_k=top_k or self.cfg.top_k,
+            top_k=max(k, RERANK_CANDIDATOS) if self.cfg.rerank_ativo else k,
             categoria=categoria,
         )
+        if vetor is not None and not getattr(self.embedder, "usando_fallback_local", True):
+            trechos = aplicar_piso_semantico(trechos)
+        if self.cfg.rerank_ativo:
+            # Lista vazia (zero-token guard) não chama a API: reordenar_trechos devolve como veio.
+            trechos = reordenar_trechos(self.client, self.cfg.modelo_rerank, pergunta, trechos, k)
+        return trechos
 
     def verificar_resposta_zero_token(
         self,
@@ -456,8 +562,8 @@ class MotorRAG:
                         "max_output_tokens": MAX_OUTPUT_TOKENS,
                     },
                 }
-                if previous_interaction_id:
-                    kwargs["previous_interaction_id"] = previous_interaction_id
+                # Sem previous_interaction_id: encadear acumularia os contextos dos manuais de
+                # todos os turnos; o histórico curto já vai no prompt.
                 interaction = self.client.interactions.create(**kwargs)
                 inter_id = getattr(interaction, "id", None)
                 self.ultimo_interaction_id = inter_id
@@ -469,8 +575,8 @@ class MotorRAG:
                     trechos=trechos,
                     interaction_id=inter_id,
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                _log.warning("Interactions API falhou; usando generate_content: %s", type(exc).__name__)
 
         # 2. Chaves AQ... e fallback direto via generate_content com failover instantâneo
         ultimo_erro: Exception | None = None
@@ -554,9 +660,7 @@ class MotorRAG:
                         },
                         "stream": True,
                     }
-                    if previous_interaction_id:
-                        kwargs["previous_interaction_id"] = previous_interaction_id
-
+                    # Sem previous_interaction_id (ver `responder`).
                     stream = self.client.interactions.create(**kwargs)
                     emitiu_texto = False
                     for event in stream:
@@ -574,8 +678,8 @@ class MotorRAG:
                                     yield txt
                     if emitiu_texto:
                         return
-                except Exception:
-                    pass
+                except Exception as exc:
+                    _log.warning("Interactions API (stream) falhou; usando generate_content_stream: %s", type(exc).__name__)
 
             ultimo_erro: Exception | None = None
             for mod in _lista_modelos(self.cfg.modelo_chat):
@@ -714,7 +818,8 @@ class MotorRAG:
                 )
                 if inter and inter.output_text:
                     dados_quiz = _json.loads(inter.output_text)
-            except Exception:
+            except Exception as exc:
+                _log.warning("Quiz via Interactions API falhou; usando generate_content: %s", type(exc).__name__)
                 dados_quiz = None
 
         if dados_quiz is None:

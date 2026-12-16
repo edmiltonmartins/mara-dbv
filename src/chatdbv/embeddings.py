@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 Edmilton Cabral Martins Junior <junior.edmilton@gmail.com>
 
-"""Embeddings via Gemini (gemini-embedding-001, 768 dimensões) com suporte a
-Vertex AI Express Mode (chaves AQ...) e fallback vetorial local quando o endpoint
-de embeddings exigir projeto GCP."""
+"""Embeddings via Gemini (gemini-embedding-001, 768 dimensões). Vetorizador local por
+hashing só sem chave ou no Vertex AI Express (USE_VERTEXAI), cujo endpoint de embeddings
+exige projeto GCP."""
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import time
 import unicodedata
@@ -206,70 +207,100 @@ def _vetor_hashing_local(texto: str, dimensao: int = 768) -> np.ndarray:
     return normalizar(v)
 
 
-_CACHE_CONSULTA: dict[tuple[str, int], np.ndarray] = {}
+_CACHE_CONSULTA: dict[tuple[str, str], np.ndarray] = {}
+_log = logging.getLogger(__name__)
 
 
 class Embedder:
     def __init__(self, cfg: Config, client: genai.Client | None = None) -> None:
         self.cfg = cfg
         self.client = client or criar_cliente_genai(cfg)
-        chave_aq = (cfg.gemini_api_key or "").strip().upper().startswith("AQ.")
-        self.usando_fallback_local = bool(cfg.usa_vertex_express or chave_aq)
+        chave = (cfg.gemini_api_key or "").strip()
+        # Modo decidido uma única vez: nunca troca de espaço vetorial durante o processo.
+        # Chaves "AQ." embutem normalmente pelo endpoint do AI Studio (medido em scripts/avaliar_rag.py).
+        self.usando_fallback_local = bool(cfg.usa_vertex_express or not chave)
 
-    def _embed_lote(self, textos: list[str], tarefa: TipoTarefa) -> list[np.ndarray]:
+    @property
+    def identidade(self) -> str:
+        """Identifica o espaço vetorial (modelo@dimensão); entra na chave de reindexação."""
+        modelo = "hashing-local" if self.usando_fallback_local else self.cfg.modelo_embedding
+        return f"{modelo}@{self.cfg.dimensao}"
+
+    def _chamar_api(self, textos: list[str], tarefa: TipoTarefa) -> list[np.ndarray]:
+        resp = self.client.models.embed_content(
+            model=self.cfg.modelo_embedding,
+            contents=textos,
+            config=types.EmbedContentConfig(
+                task_type=tarefa,
+                output_dimensionality=self.cfg.dimensao,
+            ),
+        )
+        return [normalizar(e.values) for e in resp.embeddings]
+
+    def _embed_lote(
+        self, textos: list[str], tarefa: TipoTarefa, paciente: bool = False
+    ) -> list[np.ndarray]:
+        """`paciente` (indexação): com a cota por minuto esgotada (429), espera a janela virar
+        em vez de desistir; a consulta do usuário nunca espera tanto."""
         if self.usando_fallback_local:
             return [_vetor_hashing_local(t, self.cfg.dimensao) for t in textos]
 
         espera = 2.0
-        for tentativa in range(3):
+        tentativa = 0
+        cotas = 0
+        while True:
             try:
-                resp = self.client.models.embed_content(
-                    model=self.cfg.modelo_embedding,
-                    contents=textos,
-                    config=types.EmbedContentConfig(
-                        task_type=tarefa,
-                        output_dimensionality=self.cfg.dimensao,
-                    ),
-                )
-                return [normalizar(e.values) for e in resp.embeddings]
+                return self._chamar_api(textos, tarefa)
             except Exception as exc:
+                if paciente and _cota_esgotada(exc) and cotas < ESPERAS_COTA:
+                    cotas += 1
+                    _log.info("Cota de embeddings esgotada; aguardando %s s (%d/%d)",
+                              ESPERA_COTA_S, cotas, ESPERAS_COTA)
+                    time.sleep(ESPERA_COTA_S)
+                    continue
                 if _transitorio(exc) and tentativa < 2:
+                    tentativa += 1
                     time.sleep(espera)
                     espera *= 2
                     continue
-                # Em chaves Vertex AI Express Mode (AQ...), o endpoint :predict de embeddings
-                # pode exigir project/location; nesse caso ativamos o vetorizador local 768d
-                # para que a indexação e a busca híbrida funcionem sem interrupção.
-                if self.cfg.usa_vertex_express or _erro_endpoint_embedding_vertex(exc):
-                    self.usando_fallback_local = True
-                    return [_vetor_hashing_local(t, self.cfg.dimensao) for t in textos]
                 raise
-        raise RuntimeError("inalcançável")
 
     def documentos(self, textos: list[str]) -> list[np.ndarray]:
         saida: list[np.ndarray] = []
         for i in range(0, len(textos), LOTE):
-            saida.extend(self._embed_lote(textos[i : i + LOTE], "RETRIEVAL_DOCUMENT"))
+            try:
+                saida.extend(self._embed_lote(textos[i : i + LOTE], "RETRIEVAL_DOCUMENT", paciente=True))
+            except Exception as exc:
+                raise RuntimeError(
+                    f"Falha ao gerar embeddings dos documentos ({self.identidade}); "
+                    f"nada foi indexado com vetores de outro espaço: {exc}"
+                ) from exc
         return saida
 
-    def consulta(self, pergunta: str) -> np.ndarray:
-        chave = (pergunta.strip().lower(), self.cfg.dimensao)
+    def consulta(self, pergunta: str) -> np.ndarray | None:
+        """Vetor da consulta ou None se a API falhar (o chamador cai para busca lexical)."""
+        chave = (pergunta.strip().lower(), self.identidade)
         if chave in _CACHE_CONSULTA:
             return _CACHE_CONSULTA[chave]
-        vetor = self._embed_lote([pergunta], "RETRIEVAL_QUERY")[0]
+        try:
+            vetor = self._embed_lote([pergunta], "RETRIEVAL_QUERY")[0]
+        except Exception as exc:
+            _log.warning("Falha ao gerar embedding da consulta (%s): %s", self.identidade, exc)
+            return None
         if len(_CACHE_CONSULTA) < 256:
             _CACHE_CONSULTA[chave] = vetor
         return vetor
 
 
+ESPERA_COTA_S = 65  # a cota gratuita é por minuto
+ESPERAS_COTA = 6
+
+
+def _cota_esgotada(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return "429" in msg or "resource_exhausted" in msg
+
+
 def _transitorio(exc: Exception) -> bool:
     msg = str(exc).lower()
     return any(t in msg for t in ("429", "resource_exhausted", "503", "unavailable", "timeout"))
-
-
-def _erro_endpoint_embedding_vertex(exc: Exception) -> bool:
-    msg = str(exc).lower()
-    return any(
-        t in msg
-        for t in ("project", "location", "404", "not_found", "permission_denied", "403", "400")
-    )

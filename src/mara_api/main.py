@@ -8,6 +8,7 @@ import functools
 import io
 import json
 import logging
+import re
 import threading
 import uuid
 from contextlib import asynccontextmanager
@@ -34,6 +35,7 @@ from chatdbv.ingestao import (
     CATEGORIAS_VALIDAS,
     ROTULOS_CATEGORIAS,
     calcular_sha256,
+    chave_indexacao,
     ingerir_arquivo,
     ingerir_pasta,
 )
@@ -173,9 +175,10 @@ def criar_aplicacao(
     async def lifespan(app_inst: FastAPI):
         cfg_boot = app_inst.state.cfg_override or Config.carregar()
         repo_boot = app_inst.state.repo_override or criar_repositorio(cfg_boot)
-        app_inst.state.repo_singleton = repo_boot
         try:
             repo_boot.inicializar_esquema()
+            # só vira singleton com o esquema aplicado; senão obter_repo tenta de novo
+            app_inst.state.repo_singleton = repo_boot
             pasta_manuais = RAIZ / "data" / "manuais"
             if (
                 cfg_boot.gemini_api_key
@@ -187,15 +190,17 @@ def criar_aplicacao(
                     for p in pasta_manuais.iterdir()
                     if p.is_file() and p.suffix.lower() in (".pdf", ".md", ".txt")
                 ]
+                emb_boot = Embedder(cfg_boot)
                 precisa_sincronizar = any(
-                    not repo_boot.manual_ja_indexado(p.name, calcular_sha256(p))
+                    not repo_boot.manual_ja_indexado(
+                        p.name, chave_indexacao(calcular_sha256(p), emb_boot)
+                    )
                     for p in arquivos_disco
                 )
                 if precisa_sincronizar:
                     def _sincronizar_acervo_bg() -> None:
                         try:
-                            emb = Embedder(cfg_boot)
-                            ingerir_pasta(pasta_manuais, repo_boot, emb)
+                            ingerir_pasta(pasta_manuais, repo_boot, emb_boot)
                         except Exception as exc:
                             logging.getLogger("mara_api").warning(
                                 "Falha na sincronização incremental em background: %s", exc
@@ -206,8 +211,8 @@ def criar_aplicacao(
                         name="mara-rag-sync",
                         daemon=True,
                     ).start()
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger("mara_api").warning("Falha na sincronização inicial do acervo: %s", exc)
         yield
 
     app = FastAPI(
@@ -245,7 +250,12 @@ def criar_aplicacao(
             return app.state.repo_override
         if getattr(app.state, "repo_singleton", None) is None:
             r = criar_repositorio(cfg)
-            r.inicializar_esquema()
+            try:
+                r.inicializar_esquema()
+            except Exception:
+                if hasattr(r, "fechar"):
+                    r.fechar()
+                raise
             app.state.repo_singleton = r
         return app.state.repo_singleton
 
@@ -386,7 +396,8 @@ def criar_aplicacao(
                 }
                 for m in repo.listar_manuais()
             ]
-        except Exception:
+        except Exception as exc:
+            logging.getLogger("mara_api").warning("Falha ao listar manuais da biblioteca: %s", exc)
             manuais = []
         return {"guias": itens, "manuais": manuais}
 
@@ -523,7 +534,6 @@ def criar_aplicacao(
                             pergunta=pergunta_limpa,
                             trechos=trechos,
                             modo_quiz=modo_quiz,
-                            previous_interaction_id=last_inter_id,
                             historico_recente=mensagens_previas,
                         ):
                             if pedaco:
@@ -539,7 +549,6 @@ def criar_aplicacao(
                             pergunta=pergunta_limpa,
                             categoria=categoria,
                             modo_quiz=modo_quiz,
-                            previous_interaction_id=last_inter_id,
                             trechos_pre_recuperados=trechos,
                             historico_recente=mensagens_previas,
                         )
@@ -754,13 +763,49 @@ def criar_aplicacao(
             headers={"Content-Disposition": f'attachment; filename="guia_mara_{item.id}.pdf"'},
         )
 
+    @app.get("/api/manuais/{manual_id}/download")
+    def api_download_manual(
+        manual_id: int,
+        cfg: Config = Depends(obter_cfg),
+        repo: RepositorioRAG = Depends(obter_repo),
+    ):
+        """Baixa o manual completo indexado: PDF original ou Markdown/TXT renderizado em PDF."""
+        manual = next((m for m in repo.listar_manuais() if m.id == manual_id), None)
+        # .name impede path traversal mesmo se o nome gravado no banco vier adulterado
+        caminho = (RAIZ / "data" / "manuais" / Path(manual.arquivo).name) if manual else None
+        if caminho is None or not caminho.is_file():
+            raise HTTPException(status_code=404, detail="Manual não encontrado no acervo.")
+        nome_pdf = f"{caminho.stem}.pdf"
+        if caminho.suffix.lower() == ".pdf":
+            return FileResponse(caminho, media_type="application/pdf", filename=nome_pdf)
+        texto = re.sub(r"(?m)^---\s*PAGINA\s+\d+\s*---\s*$", "", caminho.read_text(encoding="utf-8"))
+        pdf_bytes = gerar_pdf_guia_biblioteca(
+            titulo=manual.titulo,
+            subtitulo=f"Documento completo indexado na Mara · {ROTULOS_CATEGORIAS.get(manual.categoria, manual.categoria)}",
+            badge=manual.categoria,
+            resumo_md=texto,
+            nome_clube=cfg.nome_clube,
+            rotulo_tipo="MANUAL COMPLETO",
+            subtitulo_doc="Acervo de Manuais da Biblioteca",
+        )
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{nome_pdf}"'},
+        )
+
     # ==================== FEEDBACK PÚBLICO ====================
     @app.post("/api/feedback")
     def api_feedback(
         payload: FeedbackRequest,
         repo: RepositorioRAG = Depends(obter_repo),
     ):
-        repo.registrar_feedback(payload.pergunta[:600], payload.resposta[:4000], payload.positivo)
+        repo.registrar_feedback(
+            payload.pergunta[:600],
+            payload.resposta[:4000],
+            payload.positivo,
+            [t.model_dump() for t in payload.trechos] if payload.trechos else None,
+        )
         return {"ok": True}
 
     # ==================== PAINEL DA DIRETORIA (ADMIN) ====================
@@ -826,7 +871,8 @@ def criar_aplicacao(
                 "modelo_chat": cfg.modelo_chat,
                 "modelos_disponiveis": list(MODELOS_DISPONIVEIS),
                 "top_k": cfg.top_k,
-                "database_url": cfg.database_url,
+                # só leitura e sem senha: a URL do banco é definida no .env do servidor
+                "database_url": re.sub(r"//([^:/@]+):[^@]*@", r"//\1:***@", cfg.database_url),
                 "exibir_detalhes_tecnicos": cfg.exibir_detalhes_tecnicos,
                 "chat_ativo": cfg.chat_ativo,
                 "mensagem_manutencao": cfg.mensagem_manutencao,
@@ -854,6 +900,7 @@ def criar_aplicacao(
                     "resposta": f.resposta,
                     "positivo": f.positivo,
                     "criado_em": f.criado_em,
+                    "trechos": f.trechos or [],
                 }
                 for f in feedbacks
             ],
@@ -875,8 +922,6 @@ def criar_aplicacao(
             atualizacoes["MODELO_CHAT"] = payload.modelo_chat.strip()
         if payload.top_k is not None:
             atualizacoes["TOP_K"] = str(payload.top_k)
-        if payload.database_url is not None:
-            atualizacoes["DATABASE_URL"] = payload.database_url.strip()
         if payload.exibir_detalhes_tecnicos is not None:
             atualizacoes["EXIBIR_DETALHES_TECNICOS"] = "true" if payload.exibir_detalhes_tecnicos else "false"
         if payload.chat_ativo is not None:
@@ -886,8 +931,6 @@ def criar_aplicacao(
 
         if atualizacoes:
             salvar_configuracoes_no_env(atualizacoes)
-            if app.state.repo_override is None:
-                app.state.repo_singleton = None
         return {"ok": True}
 
     @app.put("/api/admin/password")
