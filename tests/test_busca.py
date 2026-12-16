@@ -136,3 +136,12 @@ def test_pagina_citada_nao_fura_filtro_de_relevancia() -> None:
     indice = IndiceBusca.construir(_linhas_regressao())
     assert buscar(indice, None, "quanto custa o ingresso do cinema", top_k=4) == []
     assert buscar(indice, None, "quanto custa o ingresso do cinema pagina 3", top_k=4) == []
+
+
+def test_esquema_sem_arquivos_sql_falha_alto(repo, tmp_path, monkeypatch) -> None:
+    # a imagem Docker sem sql/ subia sem tabelas e sem erro
+    import chatdbv.db as db_mod
+
+    monkeypatch.setattr(db_mod, "RAIZ", tmp_path)
+    with pytest.raises(RuntimeError, match="Nenhum arquivo de esquema"):
+        repo.inicializar_esquema()

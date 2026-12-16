@@ -230,6 +230,9 @@ class PostgresRepositorio:
         ddls = [
             p.read_text(encoding="utf-8") for p in sorted((RAIZ / "sql").glob("[0-9][0-9][0-9]_*.sql"))
         ]
+        if not ddls:
+            # sem isto a imagem sem sql/ subiu "saudável" e sem nenhuma tabela
+            raise RuntimeError(f"Nenhum arquivo de esquema em {RAIZ / 'sql'}")
         with self._conectar() as conn:
             with conn.cursor() as cur:
                 # serializa o DDL entre processos (app subindo junto com o script de migração)
