@@ -30,6 +30,7 @@ COPY requirements.txt ./
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY src/ ./src/
+COPY sql/ ./sql/
 COPY assets/ ./assets/
 COPY data/manuais/ ./data/manuais/
 COPY --from=web-builder /web/out ./web/out

@@ -13,7 +13,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from dotenv import dotenv_values, load_dotenv, set_key
+from dotenv import dotenv_values, load_dotenv
 from google import genai
 from google.genai import types
 
@@ -67,10 +67,20 @@ def salvar_configuracoes_no_env(atualizacoes: dict[str, str]) -> None:
             "GEMINI_API_KEY=\nDATABASE_URL=\nMODELO_CHAT=gemini-3.8-flash\nADMIN_PASSWORD=admin123\n",
             encoding="utf-8",
         )
+    linhas = ARQUIVO_ENV.read_text(encoding="utf-8").splitlines()
     for chave, valor in atualizacoes.items():
         val_limpo = limpar_chave(valor) if chave == "GEMINI_API_KEY" else str(valor).strip()
-        set_key(str(ARQUIVO_ENV), chave, val_limpo, quote_mode="never")
+        val_limpo = " ".join(val_limpo.splitlines())  # quebra de linha criaria outra chave no .env
+        nova = f"{chave}={val_limpo}"
+        idx = next((i for i, l in enumerate(linhas) if l.split("=", 1)[0].strip() == chave), None)
+        if idx is None:
+            linhas.append(nova)
+        else:
+            linhas[idx] = nova
         os.environ[chave] = val_limpo
+    # Reescreve o próprio arquivo (mesmo inode): em produção o .env é um bind mount e /app é só
+    # leitura para o uid 1001; o set_key do dotenv criava um temporário em /app e falhava.
+    ARQUIVO_ENV.write_text("\n".join(linhas) + "\n", encoding="utf-8")
 
 
 def salvar_chave_no_env(nova_chave: str) -> str:
